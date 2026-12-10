@@ -586,18 +586,17 @@ class WriterTest {
 	}
 
 	/**
-	 * Exercises failure handling on first write, repeat write, missing/malformed
-	 * detail files, model mismatch, and retryable basis repair.
+	 * Callback failures on first and repeat writes leave report state intact.
 	 *
 	 * @param dir temporary report directory
 	 * @throws Exception on I/O failure
 	 */
 	@Test
-	void failureSemantics( @TempDir Path dir ) throws Exception {
+	void callbackFailureLeavesStateIntact( @TempDir Path dir ) throws Exception {
 		Writer writer = new Writer( "model", "test", dir );
 		RuntimeException boom = new RuntimeException( "boom" );
 
-		// 1. First-call callback failure leaves no index or missingBases entry
+		// First-call callback failure leaves no index or missingBases entry
 		assertSame( boom, assertThrows( RuntimeException.class,
 				() -> writer.with( Mdl.CHILD, d -> {
 					throw boom;
@@ -605,7 +604,7 @@ class WriterTest {
 		assertTrue( writer.missingBases().isEmpty(), "no ghost missingBases entry" );
 		assertNull( new Reader( dir ).read(), "no index published on failed first write" );
 
-		// 2. Repeat-call callback failure leaves prior detail intact
+		// Repeat-call callback failure leaves prior detail intact
 		writer.with( Mdl.BASIS, d -> d.tags.add( Writer.PASS_TAG ) );
 		Path basisFile = dir.resolve( Writer.DETAIL_DIR_NAME )
 				.resolve( Writer.detailFilename( Mdl.BASIS ) + ".html" );
@@ -618,8 +617,24 @@ class WriterTest {
 				} ) ) );
 		assertEquals( originalBasisHtml, Files.readString( basisFile, UTF_8 ) );
 		assertFalse( new Reader( dir ).read().entries.get( 0 ).tags.contains( "mutated" ) );
+	}
 
-		// 3. Missing detail file on repeat throws IllegalStateException
+	/**
+	 * Missing, unreadable, malformed, or structurally mismatched persisted details
+	 * fail with descriptive {@link IllegalStateException}s.
+	 *
+	 * @param dir temporary report directory
+	 * @throws Exception on I/O failure
+	 */
+	@Test
+	void corruptOrMissingDetailFails( @TempDir Path dir ) throws Exception {
+		Writer writer = new Writer( "model", "test", dir );
+		writer.with( Mdl.BASIS, d -> d.tags.add( Writer.PASS_TAG ) );
+		Path basisFile = dir.resolve( Writer.DETAIL_DIR_NAME )
+				.resolve( Writer.detailFilename( Mdl.BASIS ) + ".html" );
+		String originalBasisHtml = Files.readString( basisFile, UTF_8 );
+
+		// Missing detail file on repeat
 		Files.delete( basisFile );
 		IllegalStateException missingErr = assertThrows( IllegalStateException.class,
 				() -> writer.with( Mdl.BASIS ) );
@@ -627,8 +642,7 @@ class WriterTest {
 		assertTrue( missingErr.getMessage().contains( "is missing from" ), missingErr.getMessage() );
 		assertEquals( NoSuchFileException.class, missingErr.getCause().getClass() );
 
-		// 4. Unreadable detail path (directory instead of file) throws
-		// IllegalStateException with cause
+		// Unreadable detail path (directory instead of file)
 		Files.createDirectory( basisFile );
 		IllegalStateException readErr = assertThrows( IllegalStateException.class,
 				() -> writer.with( Mdl.BASIS ) );
@@ -637,7 +651,7 @@ class WriterTest {
 		assertNotNull( readErr.getCause() );
 		Files.delete( basisFile );
 
-		// 5. Malformed HTML without markers produces a short error without echoing body
+		// Malformed HTML without markers produces a short error without echoing body
 		Files.writeString( basisFile, "TRUNCATED_HUGE_BODY_PAYLOAD", UTF_8 );
 		IllegalStateException malformedErr = assertThrows( IllegalStateException.class,
 				() -> writer.with( Mdl.BASIS ) );
@@ -645,7 +659,7 @@ class WriterTest {
 		assertFalse( malformedErr.getMessage().contains( "TRUNCATED_HUGE_BODY_PAYLOAD" ) );
 		assertNull( malformedErr.getCause() );
 
-		// 6. Invalid JSON inside markers throws IllegalStateException with cause
+		// Invalid JSON inside markers
 		Files.writeString( basisFile, "// START_JSON_DATA\n{bad json\n// END_JSON_DATA", UTF_8 );
 		IllegalStateException jsonErr = assertThrows( IllegalStateException.class,
 				() -> writer.with( Mdl.BASIS ) );
@@ -654,7 +668,7 @@ class WriterTest {
 		assertNotNull( jsonErr.getCause() );
 		Files.writeString( basisFile, originalBasisHtml, UTF_8 );
 
-		// 7. Model interaction mismatch on repeat throws IllegalStateException
+		// Model interaction mismatch on repeat
 		AtomicBoolean mutated = new AtomicBoolean( false );
 		Flow shifting = new ShiftingFlow( Mdl.BASIS, Mdl.DEPENDENCY, mutated );
 		writer.with( shifting );
@@ -665,12 +679,19 @@ class WriterTest {
 		assertNotNull( mismatchErr.getCause() );
 		assertTrue( mismatchErr.getCause().getMessage().contains( "AVA->BEN" ),
 				mismatchErr.getCause().getMessage() );
+	}
 
-		// 8. Failed basis repair retains missingBases so a later retry succeeds
-		Path repairDir = dir.resolve( "repair" );
-		Writer repairWriter = new Writer( "model", "test", repairDir );
+	/**
+	 * A failed basis repair retains its pending entry so a later retry succeeds.
+	 *
+	 * @param dir temporary report directory
+	 * @throws Exception on I/O failure
+	 */
+	@Test
+	void failedBasisRepairRemainsRetryable( @TempDir Path dir ) throws Exception {
+		Writer repairWriter = new Writer( "model", "test", dir );
 		repairWriter.with( Mdl.CHILD );
-		Path childFile = repairDir.resolve( Writer.DETAIL_DIR_NAME )
+		Path childFile = dir.resolve( Writer.DETAIL_DIR_NAME )
 				.resolve( Writer.detailFilename( Mdl.CHILD ) + ".html" );
 		byte[] childBackup = Files.readAllBytes( childFile );
 		Files.delete( childFile );
@@ -682,7 +703,7 @@ class WriterTest {
 		Files.write( childFile, childBackup );
 		repairWriter.with( Mdl.BASIS );
 		assertTrue( repairWriter.missingBases().isEmpty(), "retry clears missingBases" );
-		Reader repairReader = new Reader( repairDir );
+		Reader repairReader = new Reader( dir );
 		assertEquals( Writer.detailFilename( Mdl.BASIS ),
 				repairReader.detail( repairReader.read().entries.get( 0 ) ).basis );
 	}

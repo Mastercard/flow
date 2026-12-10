@@ -6,7 +6,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -108,7 +107,7 @@ public class InteractionData {
 				new TransmissionData( ntr.response() ),
 				ntr.children()
 						.map( InteractionData::new )
-						.collect( Collectors.toList() ) );
+						.toList() );
 	}
 
 	/**
