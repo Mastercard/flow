@@ -1,5 +1,7 @@
 package com.mastercard.test.flow.report;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -8,7 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 /**
@@ -29,7 +33,7 @@ class Template {
 	 */
 	public Template( Path file ) {
 		try( BufferedReader br = new BufferedReader(
-				new InputStreamReader( Files.newInputStream( file ) ) ) ) {
+				new InputStreamReader( Files.newInputStream( file ), UTF_8 ) ) ) {
 			String template = br.lines().collect( Collectors.joining( "\n" ) );
 			int s = template.indexOf( START_LINE );
 			int e = template.lastIndexOf( END_LINE );
@@ -81,6 +85,24 @@ class Template {
 	 * @return The extracted and parsed data
 	 */
 	public static <T> T extract( String content, Class<T> type ) {
+		return extract( content, JSON.readerFor( type ) );
+	}
+
+	/**
+	 * Extracts data while preserving exact decimal scale and precision for untyped
+	 * floating-point values across report reload round-trips.
+	 *
+	 * @param <T>     The desired data type
+	 * @param content The populated template content
+	 * @param type    The desired data type
+	 * @return The extracted and parsed data
+	 */
+	static <T> T extractExact( String content, Class<T> type ) {
+		return extract( content, JSON.readerFor( type )
+				.with( DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS ) );
+	}
+
+	private static <T> T extract( String content, ObjectReader reader ) {
 		int s = content.indexOf( START_LINE );
 		int e = content.lastIndexOf( END_LINE );
 		if( s == -1 || e == -1 ) {
@@ -89,8 +111,8 @@ class Template {
 		}
 
 		try {
-			return JSON.readValue(
-					unEscapeScriptContents( content.substring( s + START_LINE.length(), e ).trim() ), type );
+			return reader.readValue(
+					unEscapeScriptContents( content.substring( s + START_LINE.length(), e ).trim() ) );
 		}
 		catch( IOException ioe ) {
 			throw new UncheckedIOException( ioe );

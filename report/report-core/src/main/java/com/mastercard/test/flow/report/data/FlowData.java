@@ -113,12 +113,12 @@ public class FlowData {
 		this.motivation = motivation;
 		this.trace = trace;
 		this.basis = basis;
-		this.dependencies = dependencies;
+		this.dependencies = new TreeMap<>( dependencies );
 		this.root = root;
 		this.context = new TreeMap<>( context );
 		this.residue = new ArrayList<>( residue );
 		this.exercised = new TreeSet<>( exercised );
-		this.logs = logs;
+		this.logs = new ArrayList<>( logs );
 	}
 
 	/**

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -139,6 +140,14 @@ class TemplateTest {
 		String populated = TEMPLATE.insert( DATA, Paths.get( "a", "b" ) );
 		Map<String, Object> extracted = Template.extract( populated, Map.class );
 		Assertions.assertEquals( DATA, extracted );
+
+		Map<String, Object> numbers = Map.of(
+				"scale", new BigDecimal( "12.50" ),
+				"precise", new BigDecimal( "1234567890.12345678901234567890" ) );
+		String numeric = TEMPLATE.insert( numbers, Paths.get( "a", "b" ) );
+		Assertions.assertEquals( Double.class,
+				Template.extract( numeric, Map.class ).get( "scale" ).getClass() );
+		Assertions.assertEquals( numbers, Template.extractExact( numeric, Map.class ) );
 	}
 
 	/**

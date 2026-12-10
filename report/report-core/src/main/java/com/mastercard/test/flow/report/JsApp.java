@@ -34,7 +34,7 @@ class JsApp {
 	public JsApp( String name, Path resDir ) {
 		String manifest = name + "/manifest.txt";
 		try( BufferedReader br = new BufferedReader( new InputStreamReader(
-				getClass().getResourceAsStream( manifest ) ) ) ) {
+				getClass().getResourceAsStream( manifest ), UTF_8 ) ) ) {
 			br.lines()
 					.map( String::trim )
 					.filter( l -> !l.isEmpty() && !l.startsWith( "#" ) )
