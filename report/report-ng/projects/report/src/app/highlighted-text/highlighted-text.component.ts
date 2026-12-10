@@ -1,9 +1,11 @@
-import { Component, Input, OnChanges, OnInit, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MsgSearchService } from '../msg-search.service';
 
-/**
- * Thanks to https://stackoverflow.com/a/59159052/494747
- */
+export interface HighlightChunk {
+  text: string;
+  match: boolean;
+}
+
 @Component({
     selector: 'app-highlighted-text',
     templateUrl: './highlighted-text.component.html',
@@ -14,7 +16,7 @@ import { MsgSearchService } from '../msg-search.service';
 export class HighlightedTextComponent implements OnInit, OnChanges {
   @Input() content: string | undefined = "";
   toHighlight: string = "";
-  public result: string[] = [];
+  public result: HighlightChunk[] = [];
 
   constructor(private searchService: MsgSearchService) {
     searchService.onClear(() => {
@@ -38,16 +40,25 @@ export class HighlightedTextComponent implements OnInit, OnChanges {
 
   refresh() {
     this.result = [];
+    const content = this.content ?? '';
     if (this.toHighlight.length === 0) {
-      this.result.push(this.content ?? '');
+      this.result.push({ text: content, match: false });
+      return;
     }
-    else {
-      let nonMatches = (this.content ?? '').split(this.toHighlight);
-      this.result.push(nonMatches.shift() ?? '');
-      while (nonMatches.length > 0) {
-        this.result.push(this.toHighlight);
-        this.result.push(nonMatches.shift() ?? '');
+
+    const escaped = this.toHighlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(escaped, 'gi');
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(content)) !== null) {
+      if (match.index > lastIndex) {
+        this.result.push({ text: content.slice(lastIndex, match.index), match: false });
       }
+      this.result.push({ text: match[0], match: true });
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < content.length) {
+      this.result.push({ text: content.slice(lastIndex), match: false });
     }
   }
 }

@@ -76,8 +76,9 @@ export class SeqActionComponent implements OnInit {
       this.action.transmission.asserted?.actual);
 
     this.search.onSearch(term => {
-      this.markExpected = this.action.transmission.full.expect.indexOf(term) >= 0;
-      this.markActual = (this.action.transmission.full.actual ?? "").indexOf(term) >= 0;
+      const needle = term.toLowerCase();
+      this.markExpected = this.action.transmission.full.expect.toLowerCase().includes(needle);
+      this.markActual = (this.action.transmission.full.actual ?? "").toLowerCase().includes(needle);
     });
   }
 

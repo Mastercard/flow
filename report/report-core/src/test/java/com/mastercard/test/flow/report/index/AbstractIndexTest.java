@@ -157,8 +157,8 @@ abstract class AbstractIndexTest {
 						"pqr 50.0%",
 						"SKIP 50.0%",
 						"stu 50.0%" )
-				.descriptionFilter( "t" )
-				.hasUrlArgs( "dsc=nt" )
+				.descriptionFilter( "T" )
+				.hasUrlArgs( "dsc=nT" )
 				.hasFlows(
 						"dependent  [ERROR, mno, pqr, stu]" )
 				.hasTags( "4 tags on 1 flow _ERROR_ 100.0%",
@@ -168,8 +168,8 @@ abstract class AbstractIndexTest {
 						"stu 100.0%" );
 
 		// or by direct navigation
-		iseq.index( "dsc=c" )
-				.hasFilters( "c", "", "" )
+		iseq.index( "dsc=C" )
+				.hasFilters( "C", "", "" )
 				.hasFlows(
 						"child       [FAIL, abc, def, ghi]",
 						"dependency  [SKIP, abc, ghi, jkl, mno]" );
