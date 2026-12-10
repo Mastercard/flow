@@ -2,6 +2,7 @@ package com.mastercard.test.flow.report;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -77,6 +78,8 @@ class SummaryTest {
 		Files.write( dir.resolve( "index.html" ), "not a report\nat all".getBytes( UTF_8 ) );
 		assertEquals( "Cannot read report <dir>: Start or end line not found in",
 				run( 2, dir, dir.toString() ) );
+
+		assertTrue( run( 2, "bad\0path" ).startsWith( "Cannot read report bad" ) );
 	}
 
 	/**
@@ -160,6 +163,8 @@ class SummaryTest {
 						new AssertedData( "x", "x" ) ) ),
 				d -> d.residue.add( new ResidueData( "differing", null, null,
 						new AssertedData( "x", "y" ) ) ),
+				d -> d.residue.add( new ResidueData( "trailing", null, null,
+						new AssertedData( "x\n", "x" ) ) ),
 				d -> d.logs.add( new LogEvent( Instant.EPOCH, "INFO", "src", "chatter" ) ),
 				d -> d.logs.add( new LogEvent( Instant.EPOCH, "ERROR", "src",
 						"Encountered error: java.lang.IllegalStateException: boom\n\tat somewhere" ) ) );
@@ -177,6 +182,8 @@ class SummaryTest {
 				"  residue differing",
 				"    - x",
 				"    + y",
+				"  residue trailing",
+				"    - ",
 				"  ERROR Encountered error: java.lang.IllegalStateException: boom" ),
 				Copy.pasta( run( 1, dir, dir.toString() ) ) );
 	}

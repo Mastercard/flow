@@ -43,6 +43,8 @@ mvn -q exec:java -Dexec.mainClass=com.mastercard.test.flow.report.Summary -Dexec
 
 Add `--failures` after the path to list only the flows that did not pass. The summary only reads the report. It does not change it and it does not open a browser.
 
+If the path contains a space, wrap the whole argument in single quotes, so that the double quotes reach Maven: `'-Dexec.args="path with spaces/report"'`.
+
 #### Reading the output
 
 ```

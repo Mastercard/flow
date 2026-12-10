@@ -72,23 +72,25 @@ public class Summary {
 			return UNREADABLE;
 		}
 
-		Path dir = Paths.get( paths.get( 0 ) );
-		Reader reader = new Reader( dir );
+		String dir = paths.get( 0 );
+		Reader reader = null;
 		String unreadable = null;
 		Index index = null;
-		if( !Files.isDirectory( dir ) ) {
-			unreadable = "is not a directory";
-		}
-		else {
-			try {
+		try {
+			Path path = Paths.get( dir );
+			if( !Files.isDirectory( path ) ) {
+				unreadable = "is not a directory";
+			}
+			else {
+				reader = new Reader( path );
 				index = reader.read();
 				if( index == null ) {
 					unreadable = "holds no report";
 				}
 			}
-			catch( IllegalStateException | IllegalArgumentException e ) {
-				unreadable = firstLine( e.getMessage() );
-			}
+		}
+		catch( IllegalStateException | IllegalArgumentException e ) {
+			unreadable = firstLine( e.getMessage() );
 		}
 		if( index == null ) {
 			out.println( "Cannot read report " + dir + ": " + unreadable );
@@ -109,7 +111,7 @@ public class Summary {
 			boolean failed = NOT_PASSED.contains( result );
 			if( failed || !failuresOnly ) {
 				Set<String> tags = new TreeSet<>( entry.tags );
-				tags.removeAll( Writer.RESULT_TAGS );
+				tags.removeAll( RESULTS );
 				out.println( result + " " + entry.description + " " + tags );
 			}
 			if( failed ) {
@@ -181,8 +183,10 @@ public class Summary {
 			return;
 		}
 		out.println( "  " + name );
-		List<String> expect = Arrays.asList( data.expect.split( "\\R" ) );
-		List<String> actual = Arrays.asList( data.actual.split( "\\R" ) );
+		// the limit keeps trailing empty lines, so a trailing newline shows as a
+		// difference
+		List<String> expect = Arrays.asList( data.expect.split( "\\R", -1 ) );
+		List<String> actual = Arrays.asList( data.actual.split( "\\R", -1 ) );
 		for( AbstractDelta<String> delta : DiffUtils.diff( expect, actual ).getDeltas() ) {
 			delta.getSource().getLines().forEach( line -> out.println( "    - " + line ) );
 			delta.getTarget().getLines().forEach( line -> out.println( "    + " + line ) );
