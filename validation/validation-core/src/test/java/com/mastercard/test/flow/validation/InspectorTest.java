@@ -4,6 +4,8 @@ import static com.mastercard.test.flow.util.Tags.tags;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayOutputStream;
@@ -19,6 +21,7 @@ import com.mastercard.test.flow.Interaction;
 import com.mastercard.test.flow.Message;
 import com.mastercard.test.flow.Metadata;
 import com.mastercard.test.flow.Model;
+import com.mastercard.test.flow.util.TaggedGroup;
 
 /**
  * Exercises {@link Inspector}
@@ -26,7 +29,7 @@ import com.mastercard.test.flow.Model;
 @SuppressWarnings("static-method")
 class InspectorTest {
 
-	private static final String USAGE = "Usage: list|show|diff"
+	private static final String USAGE = "Usage: tags | list|show|diff"
 			+ " [--include tag,tag] [--exclude tag,tag] [--description text]"
 			+ " [--content text] [--responder actor] [--trace] [identity]\n";
 
@@ -55,6 +58,20 @@ class InspectorTest {
 		Flow pruned = flow( "pruned", "Pruned.java:3", derived, prunedRoot, "xyz" );
 
 		return model( basis, derived, pruned );
+	}
+
+	/**
+	 * The tags of the model are printed without asking it for any flow
+	 */
+	@Test
+	void modelTags() {
+		Model model = mock( Model.class );
+		when( model.tags() ).thenReturn( new TaggedGroup( "abc" ).union( "xyz", "def" ) );
+
+		assertEquals( "exit 0\nabc\ndef\nxyz\n", run( model, "tags" ) );
+		verify( model, never() ).flows( any(), any() );
+
+		assertEquals( "exit 2\n" + USAGE, run( model, "tags", "--include", "abc" ) );
 	}
 
 	/**

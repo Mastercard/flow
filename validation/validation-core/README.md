@@ -56,6 +56,8 @@ mvn -q exec:java -Dexec.mainClass=your.pkg.ModelInspector -Dexec.classpathScope=
 
 ### Finding flows
 
+`tags` prints every tag that the model declares, one on each line. Start there to see which words you can filter on. It takes no options, and it does not need to build any flow, so it is quick on a large model too.
+
 `list` prints one line for each flow: its description and then its tags. Together these are the identity of the flow.
 
 ```

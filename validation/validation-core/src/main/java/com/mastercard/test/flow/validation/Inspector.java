@@ -35,6 +35,7 @@ public class Inspector {
 	 */
 	public static final int INVALID = 2;
 
+	private static final String TAGS = "tags";
 	private static final String LIST = "list";
 	private static final String SHOW = "show";
 	private static final String DIFF = "diff";
@@ -54,7 +55,7 @@ public class Inspector {
 	 */
 	private static final int CANDIDATES = 20;
 
-	private static final String USAGE = "Usage: list|show|diff"
+	private static final String USAGE = "Usage: tags | list|show|diff"
 			+ " [" + INCLUDE + " tag,tag] [" + EXCLUDE + " tag,tag] [" + DESCRIPTION + " text]"
 			+ " [" + CONTENT + " text] [" + RESPONDER + " actor] [" + TRACE + "] [identity]";
 
@@ -69,13 +70,17 @@ public class Inspector {
 	/**
 	 * @param model The flows to inspect
 	 * @param out   Where to print the answer
-	 * @param args  <code>list</code>, <code>show</code> or <code>diff</code>, then
-	 *              the options that narrow the flows, then optionally the identity
-	 *              of one flow
+	 * @param args  <code>tags</code> on its own, or <code>list</code>,
+	 *              <code>show</code> or <code>diff</code>, then the options that
+	 *              narrow the flows, then optionally the identity of one flow
 	 * @return The exit code: 0 if the answer was printed, {@value #INVALID} if the
 	 *         arguments are invalid or do not select exactly one flow
 	 */
 	public static int inspect( Model model, PrintStream out, String... args ) {
+		if( args.length == 1 && TAGS.equals( args[0] ) ) {
+			model.tags().union().forEach( out::println );
+			return 0;
+		}
 		Inspector inspector = new Inspector( out );
 		if( !inspector.parse( args ) ) {
 			out.println( USAGE );
