@@ -440,6 +440,8 @@ Bear in mind that the inheritance health metrics are extremely rough guides - hu
 As the system model exists in its own right independent of any test assertion mechanism, it can be used for more than just testing.
 For example, the [example system diagram](../../../../example/README.md) is [generated][SystemDiagramTest] from the system model.
 
+The [model inspector](../../../../validation/validation-core#inspecting-a-model) lists and compares flows and prints their complete messages as plain text, without running the system.
+
 <!-- code_link_start -->
 
 [SystemDiagramTest]: ../../../../example/app-model/src/test/java/com/mastercard/test/flow/example/app/model/SystemDiagramTest.java

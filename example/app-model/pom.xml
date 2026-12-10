@@ -10,6 +10,10 @@
 	<packaging>jar</packaging>
 	<description>Library providing system description flows for creating tests with the Flows framework</description>
 
+	<properties>
+		<main.class>${exec.mainClass}</main.class>
+	</properties>
+
 	<dependencies>
 
 		<dependency>

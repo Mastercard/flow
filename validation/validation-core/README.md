@@ -38,7 +38,13 @@ The source of a derived flow shows only what it changes. The `Inspector` class p
 
 ### Setting it up
 
-The inspector needs your model, so add a small launcher next to it, in the same way as for [coppice](../coppice):
+The inspector needs your model, so add a small launcher next to it, in the same way as for [coppice](../coppice), as in [InspectorMain][InspectorMain]:
+
+<!-- code_link_start -->
+
+[InspectorMain]: ../../example/app-model/src/test/java/com/mastercard/test/flow/example/app/model/InspectorMain.java
+
+<!-- code_link_end -->
 
 ```java
 public class ModelInspector {
@@ -51,8 +57,10 @@ public class ModelInspector {
 Then run it from the module that holds the launcher. `test-compile` builds the launcher, and Maven supplies the classpath:
 
 ```
-mvn -q test-compile exec:java -Dexec.mainClass=your.pkg.ModelInspector -Dexec.classpathScope=test -Dexec.args="list --include abc"
+mvn -q test-compile exec:java "-Dexec.mainClass=your.pkg.ModelInspector" "-Dexec.classpathScope=test" "-Dexec.args=list --include abc"
 ```
+
+Put single quotes around an argument that contains spaces, such as a flow's identity: `"-Dexec.args=show --include abc 'derived [abc, ghi]'"`.
 
 ### Finding flows
 

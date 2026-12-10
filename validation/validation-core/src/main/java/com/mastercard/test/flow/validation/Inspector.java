@@ -131,27 +131,35 @@ public class Inspector {
 		}
 		Iterator<String> remaining = Arrays.asList( args ).subList( 1, args.length ).iterator();
 		while( remaining.hasNext() ) {
-			String arg = remaining.next();
-			if( TRACE.equals( arg ) && LIST.equals( args[0] ) ) {
-				options.put( TRACE, "" );
-			}
-			else if( VALUED.contains( arg )
-					&& (!AGAINST.equals( arg ) || DIFF.equals( args[0] ))
-					&& remaining.hasNext() ) {
-				String value = remaining.next();
-				if( value.startsWith( "--" ) ) {
-					return false;
-				}
-				options.put( arg, value );
-			}
-			else if( !arg.startsWith( "--" ) && identity == null ) {
-				identity = arg;
-			}
-			else {
+			if( !accept( args[0], remaining.next(), remaining ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * @param remaining The arguments after this one, from which an option takes its
+	 *                  value
+	 * @return Whether the argument was understood
+	 */
+	private boolean accept( String command, String arg, Iterator<String> remaining ) {
+		if( TRACE.equals( arg ) && LIST.equals( command ) ) {
+			options.put( TRACE, "" );
+			return true;
+		}
+		if( VALUED.contains( arg )
+				&& (!AGAINST.equals( arg ) || DIFF.equals( command ))
+				&& remaining.hasNext() ) {
+			String value = remaining.next();
+			options.put( arg, value );
+			return !value.startsWith( "--" );
+		}
+		if( !arg.startsWith( "--" ) && identity == null ) {
+			identity = arg;
+			return true;
+		}
+		return false;
 	}
 
 	private List<Flow> matches( Model model ) {
