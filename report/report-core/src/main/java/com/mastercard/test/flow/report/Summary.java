@@ -125,9 +125,9 @@ public class Summary {
 			out.println( "  no detail found" );
 			return;
 		}
-		interaction( out, flow.root, 1 );
+		interaction( out, flow.root, 1, flow.exercised );
 		for( ResidueData residue : flow.residue ) {
-			difference( out, "residue " + residue.name, residue.masked );
+			difference( out, "residue " + residue.name, residue.masked, false );
 		}
 		for( LogEvent event : flow.logs ) {
 			if( "ERROR".equals( event.level ) ) {
@@ -139,21 +139,33 @@ public class Summary {
 	/**
 	 * @return The position of the next interaction, counting depth-first
 	 */
-	private static int interaction( PrintStream out, InteractionData ntr, int position ) {
+	private static int interaction( PrintStream out, InteractionData ntr, int position,
+			Set<String> exercised ) {
 		String name = position + ". " + ntr.requester + " -> " + ntr.responder
 				+ (ntr.tags.isEmpty() ? "" : " " + ntr.tags);
-		difference( out, name + " request", ntr.request.asserted );
+		boolean expected = exercised.contains( ntr.requester )
+				|| exercised.contains( ntr.responder );
+		difference( out, name + " request", ntr.request.asserted, expected );
 		int next = position + 1;
 		for( InteractionData child : ntr.children ) {
-			next = interaction( out, child, next );
+			next = interaction( out, child, next, exercised );
 		}
-		difference( out, name + " response", ntr.response.asserted );
+		difference( out, name + " response", ntr.response.asserted, expected );
 		return next;
 	}
 
-	private static void difference( PrintStream out, String name, AssertedData data ) {
-		if( data == null || data.expect == null || data.actual == null
-				|| data.expect.equals( data.actual ) ) {
+	/**
+	 * @param expected Whether the absence of actual content is worth a line
+	 */
+	private static void difference( PrintStream out, String name, AssertedData data,
+			boolean expected ) {
+		if( data == null || data.actual == null ) {
+			if( expected ) {
+				out.println( "  " + name + ": not captured" );
+			}
+			return;
+		}
+		if( data.expect == null || data.expect.equals( data.actual ) ) {
 			return;
 		}
 		out.println( "  " + name );

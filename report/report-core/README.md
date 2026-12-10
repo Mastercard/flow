@@ -47,13 +47,14 @@ FAIL nested [a, z]
   3. BEN -> CHE [beta, omega] response
     - inner-res
     + other
+  4. BEN -> CHE request: not captured
   residue differing
     - x
     + y
   ERROR Encountered error: java.lang.IllegalStateException: boom
 ```
 
-Interactions are numbered depth-first from the root of the flow. The exit code is `0` when no flow is tagged `FAIL` or `ERROR`, `1` when some flow is, and `2` when the report could not be read.
+A message marked `not captured` is one that an exercised actor should have sent or received, but for which the test collected no actual content, so it was never compared. Interactions are numbered depth-first from the root of the flow. The exit code is `0` when no flow is tagged `FAIL` or `ERROR`, `1` when some flow is, and `2` when the report could not be read.
 
 ## Testing
 

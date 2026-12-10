@@ -183,6 +183,51 @@ class SummaryTest {
 	}
 
 	/**
+	 * A message that the exercised actors should have sent or received, but which
+	 * was not captured, is named. Messages between other actors are not.
+	 *
+	 * @param dir temporary report directory
+	 */
+	@Test
+	void notCaptured( @TempDir Path dir ) {
+		Interaction root = NESTED.root();
+		List<Interaction> children = root.children().collect( toList() );
+
+		new Writer( "model", "test", dir )
+				.with( NESTED,
+						d -> d.tags.add( Writer.FAIL_TAG ),
+						d -> d.exercised.add( "BEN" ),
+						d -> d.root.update( i -> i.peer == root, i -> {
+							i.request.asserted.expect = "same";
+							i.request.asserted.actual = "same";
+							i.response.asserted.expect = "x";
+							i.response.asserted.actual = "y";
+						} ),
+						d -> d.root.update( i -> i.peer == children.get( 0 ), i -> {
+							i.request.asserted.expect = "a";
+							i.request.asserted.actual = "b";
+						} ) )
+				.with( Mdl.DEPENDENCY,
+						d -> d.tags.add( Writer.FAIL_TAG ),
+						d -> d.exercised.add( "BEN" ) );
+
+		assertEquals( Copy.pasta(
+				"report: <dir> | model: model | test: test | time: <time>",
+				"FAIL nested [a, z]",
+				"  2. BEN -> CHE request",
+				"    - a",
+				"    + b",
+				"  2. BEN -> CHE response: not captured",
+				"  3. BEN -> CHE [beta, omega] request: not captured",
+				"  3. BEN -> CHE [beta, omega] response: not captured",
+				"  1. AVA -> BEN response",
+				"    - x",
+				"    + y",
+				"FAIL dependency [abc, ghi, jkl, mno]" ),
+				Copy.pasta( run( 1, dir, dir.toString() ) ) );
+	}
+
+	/**
 	 * A flow that did not pass and has lost its detail file says so
 	 *
 	 * @param dir temporary report directory
