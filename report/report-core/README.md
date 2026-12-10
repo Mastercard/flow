@@ -66,7 +66,7 @@ not run dependent [mno, pqr]
    * `residue` shows a difference in data that the flow leaves behind, such as a database row.
    * `ERROR` shows the first line of each error logged while the flow ran.
 
-The exit code is `0` when no flow has the result `FAIL` or `ERROR`, `1` when some flow has, and `2` when the report could not be read.
+The exit code is `0` when no flow has the result `FAIL` or `ERROR`, and non-zero otherwise. When the report cannot be read, the output starts with `Cannot read report`.
 
 ## Testing
 
