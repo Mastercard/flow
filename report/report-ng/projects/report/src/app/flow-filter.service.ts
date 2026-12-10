@@ -14,6 +14,7 @@ export class FlowFilterService {
 
   private locked: boolean = false;
   private descMatch: string = "";
+  private descMatcher: (description: string) => boolean = () => true;
   private include: Set<string> = new Set();
   private exclude: Set<string> = new Set();
   private callbacks: (() => void)[] = [];
@@ -37,7 +38,7 @@ export class FlowFilterService {
   fromParams(params: Observable<ParamMap>): void {
     params.subscribe(p => {
       this.locked = (p.get("flck") || "") === "1"
-      this.descMatch = p.get("dsc") || "";
+      this.updateDescMatch(p.get("dsc") || "");
       this.include.clear();
       p.getAll("inc").forEach(i => this.include.add(i));
       this.exclude.clear();
@@ -52,16 +53,7 @@ export class FlowFilterService {
    * @returns true if the entry passes the filters
    */
   passes(entry: Entry): boolean {
-    let dsc;
-    try {
-      dsc = this.descMatch.length == 0
-        || entry.description.search(new RegExp(this.descMatch, "i")) != -1;
-    }
-    catch (e) {
-      // failed to compile regex, just look for text match
-      dsc = this.descMatch.length == 0
-        || entry.description.toLowerCase().includes(this.descMatch.toLowerCase());
-    }
+    let dsc = this.descMatcher(entry.description);
 
     let included = this.include.size == 0
       || Array.from(this.include).every(inc => entry.tags.includes(inc));
@@ -78,7 +70,7 @@ export class FlowFilterService {
     if (this.locked) {
       return;
     }
-    this.descMatch = "";
+    this.updateDescMatch("");
     this.include.clear();
     this.exclude.clear();
 
@@ -117,8 +109,25 @@ export class FlowFilterService {
     if (this.locked) {
       return;
     }
-    this.descMatch = dm;
+    this.updateDescMatch(dm);
     this.callbacks.forEach(cb => cb());
+  }
+
+  private updateDescMatch(dm: string): void {
+    this.descMatch = dm;
+    if (dm.length === 0) {
+      this.descMatcher = () => true;
+      return;
+    }
+    try {
+      const regex = new RegExp(dm, "i");
+      this.descMatcher = description => regex.test(description);
+    }
+    catch (e) {
+      // failed to compile regex, just look for text match
+      const needle = dm.toLowerCase();
+      this.descMatcher = description => description.toLowerCase().includes(needle);
+    }
   }
 
   /**
