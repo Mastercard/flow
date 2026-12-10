@@ -148,7 +148,7 @@ pruned [xyz]
 
  * The `against` line names the other flow. It stands where the basis stood, so the rest reads as above.
  * Give the identity exactly as `list` prints it.
- * The other flow is looked for among the flows that `--include` and `--exclude` allow, so give tags that both flows have.
+ * Both flows must pass the `--include` and `--exclude` filters.
 
 ### When the selection is not one flow
 
