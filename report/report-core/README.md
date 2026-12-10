@@ -29,21 +29,15 @@ Deferred index snapshots are replaced atomically, so failed publication preserve
 
 ### Text summary
 
-The execution report is built to be read in a browser. The `Summary` class prints the outcome of the same run as a few lines of plain text, which suits a terminal, a build log, or an AI coding agent that is running the tests.
+The `Summary` class prints an execution report as plain text, for a terminal, a build log or an AI coding agent. A failing test shows only the first problem in a flow. The summary lists them all.
 
-It is also the quickest way to see every problem in a flow. A failing test shows only the first problem that the flow ran into, but the report records all of them, and the summary lists them all.
-
-#### Running it
-
-Give it the path of a report directory. Run it from a module that already runs flow tests, so that Maven supplies the classpath:
+Run it from a module that runs flow tests, giving the path of a report directory:
 
 ```
 mvn -q exec:java "-Dexec.mainClass=com.mastercard.test.flow.report.Summary" "-Dexec.classpathScope=test" "-Dexec.args='path/to/report'"
 ```
 
-Add `--failures` after the path's closing quote to list only the flows that did not pass. The summary only reads the report. It does not change it and it does not open a browser.
-
-#### Reading the output
+Add `--failures` after the path's closing quote to list only the flows that did not pass.
 
 ```
 report: path/to/report | model: model title | test: test title | time: 2026-12-10T11:17:49.123Z
@@ -64,23 +58,15 @@ SKIP dependency [abc, ghi]
 not run dependent [mno, pqr]
 ```
 
- * The first line says which report was read, the model and the test that produced it, and when it was written, so you can check that it belongs to the run you just made.
- * Then there is one line for each flow: its result, its description and its tags. `not run` means that the flow is in the report but was never exercised.
- * A flow with the result `FAIL` or `ERROR` is followed by the detail of what went wrong:
-   * Each message whose content differs from the expectation is named by its position in the flow, the two actors, any tags on the interaction, and whether it is the request or the response. Positions count from 1 at the first interaction and then follow the calls that it makes.
-   * Under the name are only the lines that differ. A line that starts with `-` was expected and did not appear. A line that starts with `+` appeared and was not expected.
-   * `not captured` marks a message that the system under test should have sent or received, but for which the test recorded nothing, so it could not be compared. This usually means that the system stopped before it got that far. It also appears for any message that the test does not capture at all.
-   * `residue` lines show the same kind of difference for data that the flow leaves behind, such as a database row.
-   * `ERROR` lines hold the first line of each error that was logged while the flow ran.
-   * `no detail found` or `detail unreadable` means that the report file for that flow is missing or damaged.
+ * The first line identifies the report, so you can check that it belongs to the run you just made.
+ * Each flow has one line: result, description and tags. `not run` means that the flow was never exercised.
+ * A `FAIL` or `ERROR` flow is followed by what went wrong:
+   * A message that differs is named by its position in the flow, its actors and its tags. Below it, `-` lines were expected and `+` lines were received.
+   * `not captured` marks a message of the system under test for which the test recorded nothing. Usually the system stopped before sending it.
+   * `residue` shows a difference in data that the flow leaves behind, such as a database row.
+   * `ERROR` shows the first line of each error logged while the flow ran.
 
-#### Exit code
-
-| code | meaning |
-| ---- | ------- |
-| `0` | The report was read, and no flow has the result `FAIL` or `ERROR` |
-| `1` | The report was read, and at least one flow has the result `FAIL` or `ERROR` |
-| `2` | The report could not be read. One line names the path and the reason |
+The exit code is `0` when no flow has the result `FAIL` or `ERROR`, `1` when some flow has, and `2` when the report could not be read.
 
 ## Testing
 
