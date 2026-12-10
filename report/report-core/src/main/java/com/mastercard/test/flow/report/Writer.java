@@ -4,20 +4,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,7 +93,7 @@ public class Writer {
 	private final String modelTitle;
 	private final String testTitle;
 	private final Path root;
-	private final Map<Flow, IndexedFlowData> data = new LinkedHashMap<>();
+	private final Map<Flow, Entry> data = new LinkedHashMap<>();
 	private final JsApp app;
 	private final Indexing indexing;
 	private boolean indexDirty;
@@ -165,7 +164,13 @@ public class Writer {
 	}
 
 	/**
-	 * Adds or updates a {@link Flow} in the report
+	 * Adds or updates a {@link Flow} in the report.
+	 * <p>
+	 * Detail payloads are persisted immediately and not retained in memory; callers
+	 * should not hold onto the {@link FlowData} passed to {@code extra} after this
+	 * call returns. Subsequent updates for the same flow reload the persisted
+	 * detail from disk, so {@link FlowData#context} entries and
+	 * {@link ResidueData#raw} values are observed as deserialized JSON structures.
 	 *
 	 * @param flow  The {@link Flow}
 	 * @param extra Extra data, above and beyond what the flow holds
@@ -177,17 +182,45 @@ public class Writer {
 	@SuppressWarnings("java:S1181")
 	public final synchronized Writer with( Flow flow, Consumer<FlowData>... extra ) {
 		try {
-			IndexedFlowData idf = data.computeIfAbsent( flow,
-					f -> new IndexedFlowData( flow, data.keySet(), missingBases ) );
-			String oldname = idf.indexEntry().detail;
-			idf.update( extra );
-
-			if( indexing == Indexing.IMMEDIATE && !idf.indexEntry().detail.equals( oldname ) ) {
-				QuietFiles.recursiveDelete( root.resolve( "detail/" + oldname + HTML_FILE_SUFFIX ) );
+			Entry oldEntry = data.get( flow );
+			FlowData detail;
+			List<Flow> desiredBases = Collections.emptyList();
+			if( oldEntry == null ) {
+				// walk up the basis chain until we find one that exists in the report
+				Flow closestBasis = flow.basis();
+				desiredBases = new ArrayList<>();
+				while( closestBasis != null && !data.containsKey( closestBasis ) ) {
+					desiredBases.add( closestBasis );
+					closestBasis = closestBasis.basis();
+				}
+				detail = buildDetail( flow, closestBasis );
+			}
+			else {
+				detail = reattachPeers( readDetail( oldEntry ), flow );
 			}
 
+			for( Consumer<FlowData> e : extra ) {
+				e.accept( detail );
+			}
+
+			Entry newEntry = new Entry( detail.description, detail.tags, detailFilename( detail ) );
+
 			// write the new detail
-			idf.writeTo( root, app );
+			writeDetail( newEntry, detail );
+
+			data.put( flow, newEntry );
+			if( !desiredBases.isEmpty() ) {
+				// keep track of the missing ones. If those get added to the report later we'll
+				// want to update this flow to point at them
+				missingBases.put( flow, desiredBases );
+			}
+
+			if( indexing == Indexing.IMMEDIATE
+					&& oldEntry != null
+					&& !newEntry.detail.equals( oldEntry.detail )
+					&& !isDetailReferenced( oldEntry.detail ) ) {
+				QuietFiles.recursiveDelete( detailPath( oldEntry ) );
+			}
 
 			if( indexing == Indexing.IMMEDIATE ) {
 				// preserve the established index-before-basis-repair ordering
@@ -197,28 +230,17 @@ public class Writer {
 			// refresh the details of those who were waiting for that flow as a better basis
 			// candidate
 			missingBases.forEach( ( unhappy, preferred ) -> {
-				Iterator<Flow> pi = preferred.iterator();
-				boolean found = false;
-				while( pi.hasNext() ) {
-					Flow betterBase = pi.next();
-					if( found ) {
-						pi.remove();
-					}
-					else if( betterBase == flow ) {
-						found = true;
-						pi.remove();
-						IndexedFlowData toUpdate = data.get( unhappy );
-						toUpdate.detail = toUpdate.detail.withBasis( detailFilename( flow ) );
-						toUpdate.writeTo( root, app );
-					}
+				int match = indexOfReference( preferred, flow );
+				if( match != -1 ) {
+					Entry toUpdate = data.get( unhappy );
+					FlowData updated = readDetail( toUpdate ).withBasis( detailFilename( flow ) );
+					writeDetail( toUpdate, updated );
+					preferred.subList( match, preferred.size() ).clear();
 				}
 			} );
 
 			// prune satisfied flows
-			missingBases.entrySet().removeAll(
-					missingBases.entrySet().stream()
-							.filter( e -> e.getValue().isEmpty() )
-							.collect( toSet() ) );
+			missingBases.values().removeIf( List::isEmpty );
 
 			if( indexing == Indexing.FIRST_THEN_EXPLICIT ) {
 				indexDirty = true;
@@ -267,9 +289,7 @@ public class Writer {
 	private Index index() {
 		return new Index(
 				new Meta( modelTitle, testTitle, System.currentTimeMillis() ),
-				data.values().stream()
-						.map( IndexedFlowData::indexEntry )
-						.toList() );
+				new ArrayList<>( data.values() ) );
 	}
 
 	/**
@@ -337,81 +357,100 @@ public class Writer {
 		return missingBases;
 	}
 
-	private static class IndexedFlowData {
-		private Entry indexEntry;
-		FlowData detail;
+	private static FlowData buildDetail( Flow flow, Flow closestBasis ) {
+		return new FlowData(
+				flow.meta().description(),
+				new TreeSet<>( flow.meta().tags() ),
+				flow.meta().motivation(),
+				flow.meta().trace(),
+				Optional.ofNullable( closestBasis )
+						.map( Writer::detailFilename )
+						.orElse( null ),
+				flow.dependencies()
+						.map( d -> d.source().flow() )
+						.filter( d -> d != flow )
+						.collect( toMap(
+								Writer::detailFilename,
+								v -> new DependencyData(
+										v.meta().description(),
+										v.meta().tags() ),
+								( a, b ) -> b ) ),
+				new InteractionData( flow.root() ),
+				flow.context()
+						.collect( toMap( Context::name, v -> v ) ),
+				flow.residue()
+						.map( r -> new ResidueData( r.name(), r, null, null ) )
+						.toList(),
+				new TreeSet<>(),
+				new ArrayList<>() );
+	}
 
-		public IndexedFlowData( Flow flow,
-				Set<Flow> flowsInReport,
-				Map<Flow, List<Flow>> missingBases ) {
+	private Path detailPath( Entry entry ) {
+		return root
+				.resolve( DETAIL_DIR_NAME )
+				.resolve( entry.detail + HTML_FILE_SUFFIX );
+	}
 
-			// walk up the basis chain until we find one that exists in the report
-			Flow closesBasis = flow.basis();
-			List<Flow> desiredBases = new ArrayList<>();
-			while( closesBasis != null
-					&& !flowsInReport.contains( closesBasis ) ) {
-				desiredBases.add( closesBasis );
-				closesBasis = closesBasis.basis();
+	private void writeDetail( Entry entry, FlowData detail ) {
+		app.write( detail, detailPath( entry ) );
+	}
+
+	private FlowData readDetail( Entry entry ) {
+		Path file = detailPath( entry );
+		try {
+			return Template.extractExact( Files.readString( file, UTF_8 ), FlowData.class );
+		}
+		catch( NoSuchFileException nsfe ) {
+			throw new IllegalStateException(
+					"Report detail for '" + entry.description + "' is missing from " + file, nsfe );
+		}
+		catch( IOException | UncheckedIOException e ) {
+			throw new IllegalStateException(
+					"Failed to read report detail for '" + entry.description + "' from " + file, e );
+		}
+		catch( @SuppressWarnings("java:S1166") IllegalArgumentException iae ) {
+			// the cause's message echoes the entire detail file
+			throw new IllegalStateException(
+					"Report detail for '" + entry.description + "' in " + file + " is malformed" );
+		}
+	}
+
+	private static FlowData reattachPeers( FlowData persisted, Flow flow ) {
+		InteractionData linked;
+		try {
+			linked = persisted.root.withPeer( flow.root() );
+		}
+		catch( IllegalStateException ise ) {
+			throw new IllegalStateException(
+					"Persisted interaction tree for '" + persisted.description
+							+ "' no longer matches model",
+					ise );
+		}
+		return new FlowData(
+				persisted.description,
+				persisted.tags,
+				persisted.motivation,
+				persisted.trace,
+				persisted.basis,
+				persisted.dependencies,
+				linked,
+				persisted.context,
+				persisted.residue,
+				persisted.exercised,
+				persisted.logs );
+	}
+
+	private boolean isDetailReferenced( String detailName ) {
+		return data.values().stream().anyMatch( e -> e.detail.equals( detailName ) );
+	}
+
+	private static int indexOfReference( List<Flow> flows, Flow target ) {
+		for( int i = 0; i < flows.size(); i++ ) {
+			if( flows.get( i ) == target ) {
+				return i;
 			}
-
-			if( !desiredBases.isEmpty() ) {
-				// keep track of the missing ones. If those get added to the report later we'll
-				// want to update this flow to point at them
-				missingBases.put( flow, desiredBases );
-			}
-
-			detail = new FlowData(
-					flow.meta().description(),
-					new TreeSet<>( flow.meta().tags() ),
-					flow.meta().motivation(),
-					flow.meta().trace(),
-					Optional.ofNullable( closesBasis )
-							.map( Writer::detailFilename )
-							.orElse( null ),
-					flow.dependencies()
-							.map( d -> d.source().flow() )
-							.filter( d -> d != flow )
-							.collect( toMap(
-									Writer::detailFilename,
-									v -> new DependencyData(
-											v.meta().description(),
-											v.meta().tags() ),
-									( a, b ) -> b ) ),
-					new InteractionData( flow.root() ),
-					flow.context()
-							.collect( toMap( Context::name, v -> v ) ),
-					flow.residue()
-							.map( r -> new ResidueData( r.name(), r, null, null ) )
-							.collect( toList() ),
-					new TreeSet<>(),
-					new ArrayList<>() );
-			update();
 		}
-
-		@SafeVarargs
-		public final void update( Consumer<FlowData>... extra ) {
-			for( Consumer<FlowData> e : extra ) {
-				e.accept( detail );
-			}
-			indexEntry = new Entry( detail.description, detail.tags,
-					detailFilename( detail ) );
-		}
-
-		Entry indexEntry() {
-			return indexEntry;
-		}
-
-		/**
-		 * Writes the detail data
-		 *
-		 * @param root The report root directory
-		 * @param app  The application
-		 */
-		void writeTo( Path root, JsApp app ) {
-			app.write( detail, root
-					.resolve( DETAIL_DIR_NAME )
-					.resolve( indexEntry().detail + HTML_FILE_SUFFIX ) );
-		}
+		return -1;
 	}
 
 	/**

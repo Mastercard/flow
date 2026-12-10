@@ -1,5 +1,6 @@
 package com.mastercard.test.flow.report;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
 
@@ -90,7 +91,7 @@ public class Reader {
 
 	private static <T> T extract( URI uri, Class<T> type ) {
 		try( BufferedReader br = new BufferedReader(
-				new InputStreamReader( uri.toURL().openStream() ) ) ) {
+				new InputStreamReader( uri.toURL().openStream(), UTF_8 ) ) ) {
 			String file = br.lines().collect( joining( "\n" ) );
 			return Template.extract( file, type );
 		}

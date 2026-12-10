@@ -1,6 +1,7 @@
 package com.mastercard.test.flow.report.data;
 
 import java.util.Set;
+import java.util.TreeSet;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mastercard.test.flow.Dependency;
@@ -32,7 +33,7 @@ public class DependencyData {
 			@JsonProperty("description") String description,
 			@JsonProperty("tags") Set<String> tags ) {
 		this.description = description;
-		this.tags = tags;
+		this.tags = new TreeSet<>( tags );
 	}
 
 }

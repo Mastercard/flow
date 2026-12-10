@@ -1,5 +1,6 @@
 package com.mastercard.test.flow.report.data;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -59,6 +60,23 @@ public class InteractionData {
 	@JsonIgnore
 	public final Interaction peer;
 
+	private InteractionData(
+			Interaction peer,
+			String requester,
+			String responder,
+			Set<String> tags,
+			TransmissionData request,
+			TransmissionData response,
+			List<InteractionData> children ) {
+		this.peer = peer;
+		this.requester = requester;
+		this.responder = responder;
+		this.tags = new TreeSet<>( tags );
+		this.request = request;
+		this.response = response;
+		this.children = children;
+	}
+
 	/**
 	 * @param requester Requesting {@link Actor}
 	 * @param responder Responding {@link Actor}
@@ -74,29 +92,54 @@ public class InteractionData {
 			@JsonProperty("request") TransmissionData request,
 			@JsonProperty("response") TransmissionData response,
 			@JsonProperty("children") List<InteractionData> children ) {
-		this.requester = requester;
-		this.responder = responder;
-		this.tags = tags;
-		this.request = request;
-		this.response = response;
-		this.children = children;
-		peer = null;
+		this( null, requester, responder, tags, request, response, children );
 	}
 
 	/**
 	 * @param ntr The interaction to capture
 	 */
 	public InteractionData( Interaction ntr ) {
-		peer = ntr;
-		requester = ntr.requester().name();
-		responder = ntr.responder().name();
-		tags = new TreeSet<>( ntr.tags() );
-		request = new TransmissionData( ntr.request() );
-		response = new TransmissionData( ntr.response() );
+		this(
+				ntr,
+				ntr.requester().name(),
+				ntr.responder().name(),
+				ntr.tags(),
+				new TransmissionData( ntr.request() ),
+				new TransmissionData( ntr.response() ),
+				ntr.children()
+						.map( InteractionData::new )
+						.collect( Collectors.toList() ) );
+	}
 
-		children = ntr.children()
-				.map( InteractionData::new )
-				.collect( Collectors.toList() );
+	/**
+	 * Re-attaches {@link #peer} references from a live {@link Interaction} tree
+	 * onto this deserialized data.
+	 *
+	 * @param ntr The corresponding {@link Interaction} from the model
+	 * @return A copy of this tree with {@link #peer} populated on every node
+	 * @throws IllegalStateException If the interaction structure or actor names no
+	 *                               longer match
+	 */
+	public InteractionData withPeer( Interaction ntr ) {
+		String expectedRequester = ntr.requester().name();
+		String expectedResponder = ntr.responder().name();
+		if( !expectedRequester.equals( requester ) || !expectedResponder.equals( responder ) ) {
+			throw new IllegalStateException( String.format(
+					"Persisted interaction %s->%s does not match model interaction %s->%s",
+					requester, responder, expectedRequester, expectedResponder ) );
+		}
+		List<Interaction> modelChildren = ntr.children().toList();
+		if( children.size() != modelChildren.size() ) {
+			throw new IllegalStateException( String.format(
+					"Persisted interaction %s->%s has %d children, model has %d",
+					requester, responder, children.size(), modelChildren.size() ) );
+		}
+		List<InteractionData> linkedChildren = new ArrayList<>( children.size() );
+		for( int i = 0; i < children.size(); i++ ) {
+			linkedChildren.add( children.get( i ).withPeer( modelChildren.get( i ) ) );
+		}
+		return new InteractionData( ntr, requester, responder, tags, request, response,
+				linkedChildren );
 	}
 
 	/**
