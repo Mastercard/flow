@@ -45,10 +45,11 @@ public class Inspector {
 	private static final String CONTENT = "--content";
 	private static final String RESPONDER = "--responder";
 	private static final String TRACE = "--trace";
+	private static final String AGAINST = "--against";
 
 	private static final List<String> COMMANDS = Arrays.asList( LIST, SHOW, DIFF );
 	private static final List<String> VALUED = Arrays.asList(
-			INCLUDE, EXCLUDE, DESCRIPTION, CONTENT, RESPONDER );
+			INCLUDE, EXCLUDE, DESCRIPTION, CONTENT, RESPONDER, AGAINST );
 
 	/**
 	 * The most flows that an ambiguous selection will name
@@ -57,7 +58,8 @@ public class Inspector {
 
 	private static final String USAGE = "Usage: tags | list|show|diff"
 			+ " [" + INCLUDE + " tag,tag] [" + EXCLUDE + " tag,tag] [" + DESCRIPTION + " text]"
-			+ " [" + CONTENT + " text] [" + RESPONDER + " actor] [" + TRACE + "] [identity]";
+			+ " [" + CONTENT + " text] [" + RESPONDER + " actor] [" + TRACE + "] [" + AGAINST
+			+ " identity] [identity]";
 
 	private final PrintStream out;
 	private final Map<String, String> options = new HashMap<>();
@@ -101,13 +103,24 @@ public class Inspector {
 			return INVALID;
 		}
 		Flow flow = flows.get( 0 );
+		Flow other = flow.basis();
+		String against = inspector.options.get( AGAINST );
+		if( DIFF.equals( args[0] ) && against != null ) {
+			other = model.flows( inspector.tags( INCLUDE ), inspector.tags( EXCLUDE ) )
+					.filter( f -> against.equals( f.meta().id() ) )
+					.findFirst().orElse( null );
+			if( other == null ) {
+				out.println( "No flow matches " + AGAINST );
+				return INVALID;
+			}
+		}
 		out.println( flow.meta().id() );
 		out.println( "  trace: " + flow.meta().trace() );
 		if( SHOW.equals( args[0] ) ) {
 			inspector.walk( flow.root(), 1, inspector::show );
 		}
 		else {
-			inspector.diff( flow );
+			inspector.diff( flow, other );
 		}
 		return 0;
 	}
@@ -209,18 +222,26 @@ public class Inspector {
 		return Arrays.asList( message.assertable().split( "\\R" ) );
 	}
 
-	private void diff( Flow flow ) {
-		if( flow.basis() == null ) {
+	/**
+	 * @param other The basis of the flow, or the flow that was asked for instead
+	 */
+	private void diff( Flow flow, Flow other ) {
+		if( other == null ) {
 			out.println( "  no basis" );
 			return;
 		}
-		for( Flow basis = flow.basis(); basis != null; basis = basis.basis() ) {
-			out.println( "  basis: " + basis.meta().id() );
+		if( options.containsKey( AGAINST ) ) {
+			out.println( "  against: " + other.meta().id() );
+		}
+		else {
+			for( Flow basis = other; basis != null; basis = basis.basis() ) {
+				out.println( "  basis: " + basis.meta().id() );
+			}
 		}
 
-		// interactions of the basis that have yet to be paired
+		// interactions of the other flow that have yet to be paired
 		Map<List<Object>, Deque<Interaction>> unpaired = new HashMap<>();
-		all( flow.basis().root() ).forEach( ntr -> unpaired
+		all( other.root() ).forEach( ntr -> unpaired
 				.computeIfAbsent( pairing( ntr ), key -> new ArrayDeque<>() )
 				.add( ntr ) );
 		Map<Interaction, Interaction> pairs = new IdentityHashMap<>();
@@ -228,13 +249,13 @@ public class Inspector {
 				unpaired.getOrDefault( pairing( ntr ), new ArrayDeque<>() ).poll() ) );
 
 		walk( flow.root(), 1, ( name, ntr, message ) -> {
-			Interaction basis = pairs.get( ntr );
-			if( basis == null ) {
+			Interaction pair = pairs.get( ntr );
+			if( pair == null ) {
 				show( name + ": added", ntr, message );
 				return;
 			}
 			List<AbstractDelta<String>> deltas = DiffUtils
-					.diff( lines( message.apply( basis ) ), lines( message.apply( ntr ) ) )
+					.diff( lines( message.apply( pair ) ), lines( message.apply( ntr ) ) )
 					.getDeltas();
 			if( !deltas.isEmpty() ) {
 				out.println( "  " + name );
@@ -245,15 +266,15 @@ public class Inspector {
 			}
 		} );
 
-		all( flow.basis().root() )
+		all( other.root() )
 				.filter( this::wanted )
 				.filter( ntr -> unpaired.get( pairing( ntr ) ).contains( ntr ) )
 				.forEach( ntr -> out.println( "  " + name( ntr ) + ": removed" ) );
 	}
 
 	/**
-	 * @return What an interaction must share with one in the basis to be compared
-	 *         with it
+	 * @return What an interaction must share with one in the other flow to be
+	 *         compared with it
 	 */
 	private static List<Object> pairing( Interaction ntr ) {
 		return Arrays.asList( ntr.requester().name(), ntr.responder().name(), ntr.tags() );

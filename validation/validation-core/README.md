@@ -131,6 +131,25 @@ derived [abc, ghi]
  * An interaction is compared with the one in the basis that has the same two actors and the same tags.
  * A flow that was not derived from another prints `no basis`.
 
+### Comparing two flows
+
+Two flows that were derived from the same basis each differ from it in many lines, and it is hard to see from that how they differ from each other. Add `--against` with the identity of another flow, and `diff` compares the flow with that one in place of its basis.
+
+```
+> diff "pruned [xyz]" --against "basis [abc, def]"
+pruned [xyz]
+  trace: Pruned.java:3
+  against: basis [abc, def]
+  1. AVA -> BEN request
+    - How are you?
+    + How is Che?
+  BEN -> CHE [quiet]: removed
+```
+
+ * The `against` line names the flow that was compared with. Lines that start with `-` are in that flow, and lines that start with `+` are in the flow you selected.
+ * Give the identity exactly as `list` prints it.
+ * The other flow is looked for among the flows that `--include` and `--exclude` allow, so those tags have to fit both flows. If it is not found, `diff` prints `No flow matches --against`.
+
 ### When the selection is not one flow
 
 `show` and `diff` need exactly one flow. If more than one is left, they print the identities of up to 20 of them and then how many there are, so that you can pick one. If none is left, they print `No flow matches`.
@@ -140,7 +159,7 @@ derived [abc, ghi]
 | code | meaning |
 | ---- | ------- |
 | `0` | The answer was printed. A `list` that finds no flows prints nothing, and that is not an error |
-| `2` | The arguments were not understood, or `show` or `diff` did not get exactly one flow |
+| `2` | The arguments were not understood, `show` or `diff` did not get exactly one flow, or the `--against` flow was not found |
 
 ### On a large model
 

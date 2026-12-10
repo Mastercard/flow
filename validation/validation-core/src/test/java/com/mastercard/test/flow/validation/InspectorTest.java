@@ -31,7 +31,7 @@ class InspectorTest {
 
 	private static final String USAGE = "Usage: tags | list|show|diff"
 			+ " [--include tag,tag] [--exclude tag,tag] [--description text]"
-			+ " [--content text] [--responder actor] [--trace] [identity]\n";
+			+ " [--content text] [--responder actor] [--trace] [--against identity] [identity]\n";
 
 	/**
 	 * <pre>
@@ -433,6 +433,81 @@ class InspectorTest {
 				+ "    - theirs\n"
 				+ "    + ours\n",
 				run( model, "diff" ) );
+	}
+
+	/**
+	 * A flow can be compared with any other flow of the model, where the basis
+	 * chain is not of interest
+	 */
+	@Test
+	void diffAgainst() {
+		check( 0, ""
+				+ "pruned [xyz]\n"
+				+ "  trace: Pruned.java:3\n"
+				+ "  against: basis [abc, def]\n"
+				+ "  1. AVA -> BEN request\n"
+				+ "    - How are you?\n"
+				+ "    + How is Che?\n"
+				+ "  BEN -> CHE [quiet]: removed\n",
+				"diff", "pruned [xyz]", "--against", "basis [abc, def]" );
+	}
+
+	/**
+	 * A flow that has no basis can still be compared with another
+	 */
+	@Test
+	void diffAgainstNoBasis() {
+		check( 0, ""
+				+ "basis [abc, def]\n"
+				+ "  trace: Basis.java:1\n"
+				+ "  against: pruned [xyz]\n"
+				+ "  1. AVA -> BEN request\n"
+				+ "    - How is Che?\n"
+				+ "    + How are you?\n"
+				+ "  2. BEN -> CHE [quiet] request: added\n"
+				+ "    Any cheese?\n"
+				+ "  2. BEN -> CHE [quiet] response: added\n"
+				+ "    No cheese\n",
+				"diff", "basis [abc, def]", "--against", "pruned [xyz]" );
+	}
+
+	/**
+	 * The other flow is looked for among the flows that the tag options allow
+	 */
+	@Test
+	void diffAgainstTags() {
+		check( 0, ""
+				+ "derived [abc, ghi]\n"
+				+ "  trace: Derived.java:2\n"
+				+ "  against: basis [abc, def]\n"
+				+ "  2. BEN -> CHE [quiet] response\n"
+				+ "    - No cheese\n"
+				+ "    + Some Cheddar\n",
+				"diff", "derived [abc, ghi]", "--include", "abc", "--responder", "CHE",
+				"--against", "basis [abc, def]" );
+		check( 2, "No flow matches --against\n",
+				"diff", "derived [abc, ghi]", "--include", "ghi", "--against", "basis [abc, def]" );
+		check( 2, "No flow matches --against\n",
+				"diff", "derived [abc, ghi]", "--exclude", "def", "--against", "basis [abc, def]" );
+		check( 2, "No flow matches --against\n",
+				"diff", "derived [abc, ghi]", "--against", "basis" );
+	}
+
+	/**
+	 * Only a comparison looks at the other flow
+	 */
+	@Test
+	void showIgnoresAgainst() {
+		check( 0, ""
+				+ "pruned [xyz]\n"
+				+ "  trace: Pruned.java:3\n"
+				+ "  1. AVA -> BEN request\n"
+				+ "    Hi Ben!\n"
+				+ "    How is Che?\n"
+				+ "  1. AVA -> BEN response\n"
+				+ "    Hi Ava!\n"
+				+ "    Fine\n",
+				"show", "pruned [xyz]", "--against", "no such flow" );
 	}
 
 	/**
