@@ -38,12 +38,10 @@ It is also the quickest way to see every problem in a flow. A failing test shows
 Give it the path of a report directory. Run it from a module that already runs flow tests, so that Maven supplies the classpath:
 
 ```
-mvn -q exec:java -Dexec.mainClass=com.mastercard.test.flow.report.Summary -Dexec.classpathScope=test -Dexec.args="path/to/report"
+mvn -q exec:java "-Dexec.mainClass=com.mastercard.test.flow.report.Summary" "-Dexec.classpathScope=test" "-Dexec.args='path/to/report'"
 ```
 
-Add `--failures` after the path to list only the flows that did not pass. The summary only reads the report. It does not change it and it does not open a browser.
-
-If the path contains a space, wrap the whole argument in single quotes, so that the double quotes reach Maven: `'-Dexec.args="path with spaces/report"'`.
+Add `--failures` after the path's closing quote to list only the flows that did not pass. The summary only reads the report. It does not change it and it does not open a browser.
 
 #### Reading the output
 
