@@ -87,7 +87,7 @@ public class Summary {
 				}
 			}
 			catch( IllegalStateException | IllegalArgumentException e ) {
-				unreadable = e.getMessage().split( "\\R" )[0];
+				unreadable = firstLine( e.getMessage() );
 			}
 		}
 		if( index == null ) {
@@ -114,13 +114,25 @@ public class Summary {
 			}
 			if( failed ) {
 				exitCode = 1;
-				detail( out, reader.detail( entry ) );
+				detail( out, reader, entry );
 			}
 		}
 		return exitCode;
 	}
 
-	private static void detail( PrintStream out, FlowData flow ) {
+	private static String firstLine( String text ) {
+		return text.split( "\\R" )[0];
+	}
+
+	private static void detail( PrintStream out, Reader reader, Entry entry ) {
+		FlowData flow;
+		try {
+			flow = reader.detail( entry );
+		}
+		catch( IllegalStateException | IllegalArgumentException e ) {
+			out.println( "  detail unreadable: " + firstLine( e.getMessage() ) );
+			return;
+		}
 		if( flow == null ) {
 			out.println( "  no detail found" );
 			return;
@@ -131,7 +143,7 @@ public class Summary {
 		}
 		for( LogEvent event : flow.logs ) {
 			if( "ERROR".equals( event.level ) ) {
-				out.println( "  ERROR " + event.message.split( "\\R" )[0] );
+				out.println( "  ERROR " + firstLine( event.message ) );
 			}
 		}
 	}

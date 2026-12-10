@@ -64,14 +64,15 @@ SKIP dependency [abc, ghi]
 not run dependent [mno, pqr]
 ```
 
- * The first line says which report was read and when it was written, so you can check that it belongs to the run you just made.
+ * The first line says which report was read, the model and the test that produced it, and when it was written, so you can check that it belongs to the run you just made.
  * Then there is one line for each flow: its result, its description and its tags. `not run` means that the flow is in the report but was never exercised.
  * A flow with the result `FAIL` or `ERROR` is followed by the detail of what went wrong:
    * Each message whose content differs from the expectation is named by its position in the flow, the two actors, any tags on the interaction, and whether it is the request or the response. Positions count from 1 at the first interaction and then follow the calls that it makes.
    * Under the name are only the lines that differ. A line that starts with `-` was expected and did not appear. A line that starts with `+` appeared and was not expected.
-   * `not captured` marks a message that the system under test should have sent or received, but that the test never saw. This usually means that the system stopped before it got that far.
+   * `not captured` marks a message that the system under test should have sent or received, but for which the test recorded nothing, so it could not be compared. This usually means that the system stopped before it got that far. It also appears for any message that the test does not capture at all.
    * `residue` lines show the same kind of difference for data that the flow leaves behind, such as a database row.
    * `ERROR` lines hold the first line of each error that was logged while the flow ran.
+   * `no detail found` or `detail unreadable` means that the report file for that flow is missing or damaged.
 
 #### Exit code
 

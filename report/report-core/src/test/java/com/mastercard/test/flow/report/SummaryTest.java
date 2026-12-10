@@ -228,7 +228,8 @@ class SummaryTest {
 	}
 
 	/**
-	 * A flow that did not pass and has lost its detail file says so
+	 * A flow that did not pass and has lost or damaged its detail file says so, and
+	 * the rest of the report is still summarised
 	 *
 	 * @param dir temporary report directory
 	 * @throws Exception IO failure
@@ -236,17 +237,31 @@ class SummaryTest {
 	@Test
 	void missingDetail( @TempDir Path dir ) throws Exception {
 		new Writer( "model", "test", dir )
-				.with( Mdl.BASIS, d -> d.tags.add( Writer.ERROR_TAG ) );
-		try( Stream<Path> details = Files.list( dir.resolve( "detail" ) ) ) {
-			for( Path detail : details.collect( toList() ) ) {
-				Files.delete( detail );
-			}
+				.with( Mdl.BASIS, d -> d.tags.add( Writer.ERROR_TAG ) )
+				.with( Mdl.DEPENDENCY, d -> d.tags.add( Writer.PASS_TAG ) );
+		List<Path> details;
+		try( Stream<Path> files = Files.list( dir.resolve( "detail" ) ) ) {
+			details = files.collect( toList() );
 		}
 
+		for( Path detail : details ) {
+			Files.write( detail, "not a detail\nat all".getBytes( UTF_8 ) );
+		}
 		assertEquals( Copy.pasta(
 				"report: <dir> | model: model | test: test | time: <time>",
 				"ERROR basis [abc, def]",
-				"  no detail found" ),
+				"  detail unreadable: Start or end line not found in",
+				"PASS dependency [abc, ghi, jkl, mno]" ),
+				Copy.pasta( run( 1, dir, dir.toString() ) ) );
+
+		for( Path detail : details ) {
+			Files.delete( detail );
+		}
+		assertEquals( Copy.pasta(
+				"report: <dir> | model: model | test: test | time: <time>",
+				"ERROR basis [abc, def]",
+				"  no detail found",
+				"PASS dependency [abc, ghi, jkl, mno]" ),
 				Copy.pasta( run( 1, dir, dir.toString() ) ) );
 	}
 
