@@ -186,14 +186,8 @@ public class Writer {
 			FlowData detail;
 			List<Flow> desiredBases = Collections.emptyList();
 			if( oldEntry == null ) {
-				// walk up the basis chain until we find one that exists in the report
-				Flow closestBasis = flow.basis();
 				desiredBases = new ArrayList<>();
-				while( closestBasis != null && !data.containsKey( closestBasis ) ) {
-					desiredBases.add( closestBasis );
-					closestBasis = closestBasis.basis();
-				}
-				detail = buildDetail( flow, closestBasis );
+				detail = buildDetail( flow, findClosestBasis( flow, desiredBases ) );
 			}
 			else {
 				detail = reattachPeers( readDetail( oldEntry ), flow );
@@ -205,7 +199,6 @@ public class Writer {
 
 			Entry newEntry = new Entry( detail.description, detail.tags, detailFilename( detail ) );
 
-			// write the new detail
 			writeDetail( newEntry, detail );
 
 			data.put( flow, newEntry );
@@ -215,32 +208,14 @@ public class Writer {
 				missingBases.put( flow, desiredBases );
 			}
 
-			if( indexing == Indexing.IMMEDIATE
-					&& oldEntry != null
-					&& !newEntry.detail.equals( oldEntry.detail )
-					&& !isDetailReferenced( oldEntry.detail ) ) {
-				QuietFiles.recursiveDelete( detailPath( oldEntry ) );
-			}
+			deleteSupersededDetail( oldEntry, newEntry );
 
 			if( indexing == Indexing.IMMEDIATE ) {
 				// preserve the established index-before-basis-repair ordering
 				app.write( index(), root.resolve( INDEX_FILE_NAME ) );
 			}
 
-			// refresh the details of those who were waiting for that flow as a better basis
-			// candidate
-			missingBases.forEach( ( unhappy, preferred ) -> {
-				int match = indexOfReference( preferred, flow );
-				if( match != -1 ) {
-					Entry toUpdate = data.get( unhappy );
-					FlowData updated = readDetail( toUpdate ).withBasis( detailFilename( flow ) );
-					writeDetail( toUpdate, updated );
-					preferred.subList( match, preferred.size() ).clear();
-				}
-			} );
-
-			// prune satisfied flows
-			missingBases.values().removeIf( List::isEmpty );
+			repairMissingBases( flow );
 
 			if( indexing == Indexing.FIRST_THEN_EXPLICIT ) {
 				indexDirty = true;
@@ -355,6 +330,40 @@ public class Writer {
 	 */
 	public Map<Flow, List<Flow>> missingBases() {
 		return missingBases;
+	}
+
+	private Flow findClosestBasis( Flow flow, List<Flow> desiredBases ) {
+		// walk up the basis chain until we find one that exists in the report
+		Flow closestBasis = flow.basis();
+		while( closestBasis != null && !data.containsKey( closestBasis ) ) {
+			desiredBases.add( closestBasis );
+			closestBasis = closestBasis.basis();
+		}
+		return closestBasis;
+	}
+
+	private void deleteSupersededDetail( Entry oldEntry, Entry newEntry ) {
+		if( indexing == Indexing.IMMEDIATE
+				&& oldEntry != null
+				&& !newEntry.detail.equals( oldEntry.detail )
+				&& !isDetailReferenced( oldEntry.detail ) ) {
+			QuietFiles.recursiveDelete( detailPath( oldEntry ) );
+		}
+	}
+
+	private void repairMissingBases( Flow flow ) {
+		// refresh the details of those who were waiting for that flow as a better basis
+		// candidate
+		missingBases.forEach( ( unhappy, preferred ) -> {
+			int match = indexOfReference( preferred, flow );
+			if( match != -1 ) {
+				Entry toUpdate = data.get( unhappy );
+				FlowData updated = readDetail( toUpdate ).withBasis( detailFilename( flow ) );
+				writeDetail( toUpdate, updated );
+				preferred.subList( match, preferred.size() ).clear();
+			}
+		} );
+		missingBases.values().removeIf( List::isEmpty );
 	}
 
 	private static FlowData buildDetail( Flow flow, Flow closestBasis ) {

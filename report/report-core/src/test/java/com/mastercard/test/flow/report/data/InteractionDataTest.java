@@ -92,25 +92,26 @@ class InteractionDataTest {
 				.call( a -> a.from( Actrs.AVA ).to( Actrs.BEN )
 						.request( new Text( "req" ) )
 						.response( new Text( "res" ) ) ) );
+		Interaction root = flow.root();
 
 		InteractionData badRequester = new InteractionData( "CHE", "BEN", new TreeSet<>(),
 				null, null, emptyList() );
 		IllegalStateException reqErr = assertThrows( IllegalStateException.class,
-				() -> badRequester.withPeer( flow.root() ) );
+				() -> badRequester.withPeer( root ) );
 		assertTrue( reqErr.getMessage().contains( "CHE->BEN" ), reqErr.getMessage() );
 		assertTrue( reqErr.getMessage().contains( "AVA->BEN" ), reqErr.getMessage() );
 
 		InteractionData badResponder = new InteractionData( "AVA", "CHE", new TreeSet<>(),
 				null, null, emptyList() );
 		IllegalStateException resErr = assertThrows( IllegalStateException.class,
-				() -> badResponder.withPeer( flow.root() ) );
+				() -> badResponder.withPeer( root ) );
 		assertTrue( resErr.getMessage().contains( "AVA->CHE" ), resErr.getMessage() );
 
 		InteractionData extraChild = new InteractionData( "AVA", "BEN", new TreeSet<>(),
 				null, null, List.of(
 						new InteractionData( "BEN", "CHE", new TreeSet<>(), null, null, emptyList() ) ) );
 		IllegalStateException childErr = assertThrows( IllegalStateException.class,
-				() -> extraChild.withPeer( flow.root() ) );
+				() -> extraChild.withPeer( root ) );
 		assertTrue( childErr.getMessage().contains( "1 children, model has 0" ),
 				childErr.getMessage() );
 	}
