@@ -167,7 +167,10 @@ class SummaryTest {
 						new AssertedData( "x\n", "x" ) ) ),
 				d -> d.logs.add( new LogEvent( Instant.EPOCH, "INFO", "src", "chatter" ) ),
 				d -> d.logs.add( new LogEvent( Instant.EPOCH, "ERROR", "src",
-						"Encountered error: java.lang.IllegalStateException: boom\n\tat somewhere" ) ) );
+						"Encountered error: java.lang.IllegalStateException: boom\n\tat somewhere" ) ),
+				d -> d.logs.add( new LogEvent( Instant.EPOCH, "ERROR", "src", null ) ),
+				d -> d.logs.add( new LogEvent( Instant.EPOCH, "ERROR", "src", "\n" ) ),
+				d -> d.logs.add( new LogEvent( Instant.EPOCH, "ERROR", "src", "last" ) ) );
 
 		assertEquals( Copy.pasta(
 				"report: <dir> | model: model | test: test | time: <time>",
@@ -184,7 +187,10 @@ class SummaryTest {
 				"    + y",
 				"  residue trailing",
 				"    - ",
-				"  ERROR Encountered error: java.lang.IllegalStateException: boom" ),
+				"  ERROR Encountered error: java.lang.IllegalStateException: boom",
+				"  ERROR ",
+				"  ERROR ",
+				"  ERROR last" ),
 				Copy.pasta( run( 1, dir, dir.toString() ) ) );
 	}
 

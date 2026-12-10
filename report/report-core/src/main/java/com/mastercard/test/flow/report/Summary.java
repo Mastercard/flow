@@ -123,7 +123,8 @@ public class Summary {
 	}
 
 	private static String firstLine( String text ) {
-		return text.split( "\\R" )[0];
+		// the limit keeps empty lines, so text that is only a line end has a first line
+		return text == null ? "" : text.split( "\\R", -1 )[0];
 	}
 
 	private static void detail( PrintStream out, Reader reader, Entry entry ) {
