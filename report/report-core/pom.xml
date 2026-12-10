@@ -30,6 +30,12 @@
 		</dependency>
 
 		<dependency>
+			<!-- Finds the differing lines for the report summary -->
+			<groupId>io.github.java-diff-utils</groupId>
+			<artifactId>java-diff-utils</artifactId>
+		</dependency>
+
+		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
 			<scope>test</scope>
@@ -48,13 +54,6 @@
 			<groupId>${project.groupId}</groupId>
 			<artifactId>message-text</artifactId>
 			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-
-		<dependency>
-			<!-- Used to show how templates are populated -->
-			<groupId>io.github.java-diff-utils</groupId>
-			<artifactId>java-diff-utils</artifactId>
 			<scope>test</scope>
 		</dependency>
 
