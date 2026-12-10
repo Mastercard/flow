@@ -1,0 +1,256 @@
+package com.mastercard.test.flow.validation;
+
+import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.toList;
+
+import java.io.PrintStream;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+import com.github.difflib.DiffUtils;
+import com.github.difflib.patch.AbstractDelta;
+import com.mastercard.test.flow.Flow;
+import com.mastercard.test.flow.Interaction;
+import com.mastercard.test.flow.Message;
+import com.mastercard.test.flow.Model;
+
+/**
+ * Answers questions about the {@link Flow}s of a {@link Model} as plain text,
+ * without exercising any system
+ */
+public class Inspector {
+
+	/**
+	 * Exit code when the arguments are invalid or do not select exactly one flow
+	 */
+	public static final int INVALID = 2;
+
+	private static final String LIST = "list";
+	private static final String SHOW = "show";
+	private static final String DIFF = "diff";
+	private static final String INCLUDE = "--include";
+	private static final String EXCLUDE = "--exclude";
+	private static final String DESCRIPTION = "--description";
+	private static final String CONTENT = "--content";
+	private static final String RESPONDER = "--responder";
+	private static final String TRACE = "--trace";
+
+	private static final List<String> COMMANDS = Arrays.asList( LIST, SHOW, DIFF );
+	private static final List<String> VALUED = Arrays.asList(
+			INCLUDE, EXCLUDE, DESCRIPTION, CONTENT, RESPONDER );
+
+	/**
+	 * The most flows that an ambiguous selection will name
+	 */
+	private static final int CANDIDATES = 20;
+
+	private static final String USAGE = "Usage: list|show|diff"
+			+ " [" + INCLUDE + " tag,tag] [" + EXCLUDE + " tag,tag] [" + DESCRIPTION + " text]"
+			+ " [" + CONTENT + " text] [" + RESPONDER + " actor] [" + TRACE + "] [identity]";
+
+	private final PrintStream out;
+	private final Map<String, String> options = new HashMap<>();
+	private String identity;
+
+	private Inspector( PrintStream out ) {
+		this.out = out;
+	}
+
+	/**
+	 * @param model The flows to inspect
+	 * @param out   Where to print the answer
+	 * @param args  <code>list</code>, <code>show</code> or <code>diff</code>, then
+	 *              the options that narrow the flows, then optionally the identity
+	 *              of one flow
+	 * @return The exit code: 0 if the answer was printed, {@value #INVALID} if the
+	 *         arguments are invalid or do not select exactly one flow
+	 */
+	public static int inspect( Model model, PrintStream out, String... args ) {
+		Inspector inspector = new Inspector( out );
+		if( !inspector.parse( args ) ) {
+			out.println( USAGE );
+			return INVALID;
+		}
+		List<Flow> flows = inspector.matches( model );
+		if( LIST.equals( args[0] ) ) {
+			flows.forEach( inspector::list );
+			return 0;
+		}
+		if( flows.isEmpty() ) {
+			out.println( "No flow matches" );
+			return INVALID;
+		}
+		if( flows.size() > 1 ) {
+			flows.stream().limit( CANDIDATES ).forEach( flow -> out.println( flow.meta().id() ) );
+			out.println( flows.size() + " flows match, select one by its identity" );
+			return INVALID;
+		}
+		Flow flow = flows.get( 0 );
+		out.println( flow.meta().id() );
+		out.println( "  trace: " + flow.meta().trace() );
+		if( SHOW.equals( args[0] ) ) {
+			inspector.walk( flow.root(), 1, inspector::show );
+		}
+		else {
+			inspector.diff( flow );
+		}
+		return 0;
+	}
+
+	private boolean parse( String... args ) {
+		if( args.length == 0 || !COMMANDS.contains( args[0] ) ) {
+			return false;
+		}
+		for( int i = 1; i < args.length; i++ ) {
+			if( TRACE.equals( args[i] ) ) {
+				options.put( TRACE, "" );
+			}
+			else if( VALUED.contains( args[i] ) && i + 1 < args.length ) {
+				options.put( args[i], args[i + 1] );
+				i++;
+			}
+			else if( !args[i].startsWith( "--" ) && identity == null ) {
+				identity = args[i];
+			}
+			else {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private List<Flow> matches( Model model ) {
+		String content = options.get( CONTENT );
+		return model.flows( tags( INCLUDE ), tags( EXCLUDE ) )
+				.filter( flow -> identity == null || identity.equals( flow.meta().id() ) )
+				.filter( flow -> contains( flow.meta().description(),
+						options.getOrDefault( DESCRIPTION, "" ) ) )
+				.filter( flow -> content == null || all( flow.root() )
+						.filter( this::wanted )
+						.anyMatch( ntr -> contains( ntr.request().assertable(), content )
+								|| contains( ntr.response().assertable(), content ) ) )
+				.collect( toList() );
+	}
+
+	private Set<String> tags( String option ) {
+		return Stream.of( options.getOrDefault( option, "" ).split( "," ) )
+				.filter( tag -> !tag.isEmpty() )
+				.collect( toCollection( TreeSet::new ) );
+	}
+
+	private static boolean contains( String text, String part ) {
+		return text.toLowerCase( Locale.ROOT ).contains( part.toLowerCase( Locale.ROOT ) );
+	}
+
+	private static Stream<Interaction> all( Interaction ntr ) {
+		return Stream.concat( Stream.of( ntr ), ntr.children().flatMap( Inspector::all ) );
+	}
+
+	private boolean wanted( Interaction ntr ) {
+		String responder = options.get( RESPONDER );
+		return responder == null || responder.equalsIgnoreCase( ntr.responder().name() );
+	}
+
+	private void list( Flow flow ) {
+		out.println( flow.meta().id()
+				+ (options.containsKey( TRACE ) ? " | " + flow.meta().trace() : "") );
+	}
+
+	/**
+	 * Visits the messages of the wanted interactions in the order they are sent
+	 *
+	 * @return The position of the next interaction, counting depth-first
+	 */
+	private int walk( Interaction ntr, int position, Visitor visitor ) {
+		String name = position + ". " + name( ntr );
+		if( wanted( ntr ) ) {
+			visitor.visit( name + " request", ntr, Interaction::request );
+		}
+		int next = position + 1;
+		for( Interaction child : ntr.children().collect( toList() ) ) {
+			next = walk( child, next, visitor );
+		}
+		if( wanted( ntr ) ) {
+			visitor.visit( name + " response", ntr, Interaction::response );
+		}
+		return next;
+	}
+
+	private interface Visitor {
+		void visit( String name, Interaction ntr, Function<Interaction, Message> message );
+	}
+
+	private static String name( Interaction ntr ) {
+		return ntr.requester().name() + " -> " + ntr.responder().name()
+				+ (ntr.tags().isEmpty() ? "" : " " + new TreeSet<>( ntr.tags() ));
+	}
+
+	private void show( String name, Interaction ntr, Function<Interaction, Message> message ) {
+		out.println( "  " + name );
+		lines( message.apply( ntr ) ).forEach( line -> out.println( "    " + line ) );
+	}
+
+	private static List<String> lines( Message message ) {
+		return Arrays.asList( message.assertable().split( "\\R" ) );
+	}
+
+	private void diff( Flow flow ) {
+		if( flow.basis() == null ) {
+			out.println( "  no basis" );
+			return;
+		}
+		for( Flow basis = flow.basis(); basis != null; basis = basis.basis() ) {
+			out.println( "  basis: " + basis.meta().id() );
+		}
+
+		// interactions of the basis that have yet to be paired
+		Map<List<Object>, Deque<Interaction>> unpaired = new HashMap<>();
+		all( flow.basis().root() ).forEach( ntr -> unpaired
+				.computeIfAbsent( pairing( ntr ), key -> new ArrayDeque<>() )
+				.add( ntr ) );
+		Map<Interaction, Interaction> pairs = new IdentityHashMap<>();
+		all( flow.root() ).forEach( ntr -> pairs.put( ntr,
+				unpaired.getOrDefault( pairing( ntr ), new ArrayDeque<>() ).poll() ) );
+
+		walk( flow.root(), 1, ( name, ntr, message ) -> {
+			Interaction basis = pairs.get( ntr );
+			if( basis == null ) {
+				show( name + ": added", ntr, message );
+				return;
+			}
+			List<AbstractDelta<String>> deltas = DiffUtils
+					.diff( lines( message.apply( basis ) ), lines( message.apply( ntr ) ) )
+					.getDeltas();
+			if( !deltas.isEmpty() ) {
+				out.println( "  " + name );
+			}
+			for( AbstractDelta<String> delta : deltas ) {
+				delta.getSource().getLines().forEach( line -> out.println( "    - " + line ) );
+				delta.getTarget().getLines().forEach( line -> out.println( "    + " + line ) );
+			}
+		} );
+
+		all( flow.basis().root() )
+				.filter( this::wanted )
+				.filter( ntr -> unpaired.get( pairing( ntr ) ).contains( ntr ) )
+				.forEach( ntr -> out.println( "  " + name( ntr ) + ": removed" ) );
+	}
+
+	/**
+	 * @return What an interaction must share with one in the basis to be compared
+	 *         with it
+	 */
+	private static List<Object> pairing( Interaction ntr ) {
+		return Arrays.asList( ntr.requester().name(), ntr.responder().name(), ntr.tags() );
+	}
+}
