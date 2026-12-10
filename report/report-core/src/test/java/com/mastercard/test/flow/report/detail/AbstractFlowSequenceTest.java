@@ -59,10 +59,10 @@ abstract class AbstractFlowSequenceTest extends AbstractDetailTest {
 				.hasSearchHits( /* initially no hits */ );
 
 		fseq.toggleSearch()
-				.search( "brie" )
+				.search( "BRIE" )
 				.hasUrlArgs(
 						"msg=5",
-						"search=brie" )
+						"search=BRIE" )
 				.hasSearchHits(
 						"BEN request : expected",
 						"CHE request : expected",
@@ -72,10 +72,10 @@ abstract class AbstractFlowSequenceTest extends AbstractDetailTest {
 				.hasSearchHits( /* closing the input clears the search */ );
 
 		fseq.toggleSearch()
-				.search( "or" )
+				.search( "OR" )
 				.hasUrlArgs(
 						"msg=5",
-						"search=or" )
+						"search=OR" )
 				.hasSearchHits(
 						"CHE response : expected actual",
 						"BEN response : expected actual" );
@@ -91,9 +91,18 @@ abstract class AbstractFlowSequenceTest extends AbstractDetailTest {
 				.hasMessage(
 						"S[or]ry Ava, no brie today, [or] ever." );
 
-		// we can deep-link to a search
-		dseq.detail( "search=ever" ).flow()
-				.hasSearch( "ever" )
+		// we can deep-link to a search (preserving matched text casing)
+		dseq.detail( "search=ava" ).flow()
+				.hasSearch( "ava" )
+				.hasSearchHits(
+						"CHE request : expected",
+						"BEN response : expected actual" )
+				.onTransmission( "BEN response" )
+				.onActual()
+				.hasMessage( "Sorry [Ava], no brie today, or ever." );
+
+		dseq.detail( "search=EVER" ).flow()
+				.hasSearch( "EVER" )
 				.hasSearchHits( "BEN response : actual" )
 				.onTransmission( "BEN response" )
 				.onActual()

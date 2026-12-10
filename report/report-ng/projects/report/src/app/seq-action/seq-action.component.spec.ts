@@ -3,6 +3,7 @@ import { provideZoneChangeDetection } from '@angular/core';
 
 import { SeqActionComponent } from './seq-action.component';
 import { BasisFetchService } from '../basis-fetch.service';
+import { MsgSearchService } from '../msg-search.service';
 import { MatIconModule } from '@angular/material/icon';
 
 describe('SeqActionComponent', () => {
@@ -108,5 +109,25 @@ describe('SeqActionComponent', () => {
         .withContext("Comparing '" + c.full + "' and '" + c.asrt + "'")
         .toEqual(c.expt);
     });
+  });
+
+  it('marks expected and actual messages case-insensitively on search', () => {
+    const searchService = TestBed.inject(MsgSearchService);
+
+    searchService.search('EXPECT');
+    expect(component.markExpected).toBeTrue();
+    expect(component.markActual).toBeFalse();
+
+    searchService.search('ACTUAL');
+    expect(component.markExpected).toBeFalse();
+    expect(component.markActual).toBeTrue();
+
+    searchService.search('FULL');
+    expect(component.markExpected).toBeTrue();
+    expect(component.markActual).toBeTrue();
+
+    searchService.search('');
+    expect(component.markExpected).toBeFalse();
+    expect(component.markActual).toBeFalse();
   });
 });
