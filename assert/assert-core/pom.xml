@@ -4,11 +4,11 @@
 	<parent>
 		<groupId>com.mastercard.test.flow</groupId>
 		<artifactId>assert</artifactId>
-		<version>1.1.11-SNAPSHOT</version>
+		<version>1.1.12-SNAPSHOT</version>
 	</parent>
 	<artifactId>assert-core</artifactId>
-	<name>assert-core</name>
 	<packaging>jar</packaging>
+	<name>assert-core</name>
 	<description>Core comparison components</description>
 
 	<dependencies>

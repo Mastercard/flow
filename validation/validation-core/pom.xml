@@ -4,11 +4,11 @@
 	<parent>
 		<groupId>com.mastercard.test.flow</groupId>
 		<artifactId>validation</artifactId>
-		<version>1.1.11-SNAPSHOT</version>
+		<version>1.1.12-SNAPSHOT</version>
 	</parent>
 	<artifactId>validation-core</artifactId>
-	<name>validation-core</name>
 	<packaging>jar</packaging>
+	<name>validation-core</name>
 	<description>Model validation components</description>
 
 	<dependencies>

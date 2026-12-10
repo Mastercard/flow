@@ -4,11 +4,11 @@
 	<parent>
 		<groupId>com.mastercard.test.flow</groupId>
 		<artifactId>message</artifactId>
-		<version>1.1.11-SNAPSHOT</version>
+		<version>1.1.12-SNAPSHOT</version>
 	</parent>
 	<artifactId>message-sql</artifactId>
-	<name>message-sql</name>
 	<packaging>jar</packaging>
+	<name>message-sql</name>
 	<description>Structured Query Language messages</description>
 
 	<dependencies>

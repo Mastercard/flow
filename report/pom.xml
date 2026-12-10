@@ -4,11 +4,11 @@
 	<parent>
 		<groupId>com.mastercard.test.flow</groupId>
 		<artifactId>parent</artifactId>
-		<version>1.1.11-SNAPSHOT</version>
+		<version>1.1.12-SNAPSHOT</version>
 	</parent>
 	<artifactId>report</artifactId>
-	<name>report</name>
 	<packaging>pom</packaging>
+	<name>report</name>
 	<description>Visualising assertion results</description>
 	<modules>
 		<module>duct</module>
