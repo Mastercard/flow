@@ -34,7 +34,7 @@ Where the property being checked is that some per-flow value is unique across th
 
 ## Inspecting a model
 
-The source of a derived flow shows only what it changes, so you cannot read its complete messages from the code. The `Inspector` class prints them as plain text. It lists the flows of a model, shows the messages of one flow, and shows how one flow differs from the flow it was derived from. It only reads the model: nothing is started, and no test or report is needed. That suits a terminal, and it suits an AI coding agent that is looking for a flow to build on.
+The source of a derived flow shows only what it changes. The `Inspector` class prints the rest as plain text: the tags and the flows of a model, the complete messages of one flow, and the lines by which one flow differs from another. It works from the model alone, in a terminal, which also suits an AI coding agent that is looking for a flow to build on.
 
 ### Setting it up
 
@@ -48,15 +48,15 @@ public class ModelInspector {
 }
 ```
 
-Then run it from the module that holds the launcher, so that Maven supplies the classpath:
+Then run it from the module that holds the launcher. `test-compile` builds the launcher, and Maven supplies the classpath:
 
 ```
-mvn -q exec:java -Dexec.mainClass=your.pkg.ModelInspector -Dexec.classpathScope=test -Dexec.args="list --include abc"
+mvn -q test-compile exec:java -Dexec.mainClass=your.pkg.ModelInspector -Dexec.classpathScope=test -Dexec.args="list --include abc"
 ```
 
 ### Finding flows
 
-`tags` prints every tag that the model declares, one on each line. Start there to see which words you can filter on. It takes no options, and it does not need to build any flow, so it is quick on a large model too.
+`tags` prints every tag that the model declares, one on each line. These are the words that `--include` and `--exclude` accept.
 
 `list` prints one line for each flow: its description and then its tags. Together these are the identity of the flow.
 
@@ -74,9 +74,9 @@ These options narrow the flows. They can be combined, and they work the same way
 | `--exclude abc,def` | have none of these tags |
 | `--description text` | have this text in their description |
 | `--content text` | have this text in a request or a response |
-| `--responder BEN` | have the `--content` text in an interaction that this actor answers. Without `--content` it does not narrow the flows |
+| `--responder BEN` | have the `--content` text in an interaction that this actor answers |
 
-The text of `--description`, `--content` and `--responder` is matched without regard to case. It is plain text, not a pattern.
+`--description`, `--content` and `--responder` match plain text and ignore case.
 
 Add `--trace` to `list` to see where each flow is defined in the code:
 
@@ -125,15 +125,15 @@ derived [abc, ghi]
     I'm here
 ```
 
- * The `basis` lines name the flow that this one was derived from, then the flow that one was derived from, and so on. The comparison is always with the first of them. That flow does not have to be in the model that you are inspecting.
- * A line that starts with `-` is in the basis and not in the flow. A line that starts with `+` is in the flow and not in the basis. A message that is the same in both is not printed.
- * `added` marks an interaction that the basis does not have, and its messages are printed whole. An interaction that only the basis has is named on a line that ends with `removed`.
+ * The `basis` lines name the flow that this one was derived from, then the flow that one was derived from, and so on. The comparison is with the first of them, wherever it is defined.
+ * Only the lines that differ are printed. A line that starts with `-` is in the basis, and a line that starts with `+` is in the flow.
+ * `added` marks an interaction that only the flow has, and its messages are printed whole. `removed` marks an interaction that only the basis has.
  * An interaction is compared with the one in the basis that has the same two actors and the same tags.
  * A flow that was not derived from another prints `no basis`.
 
 ### Comparing two flows
 
-Two flows that were derived from the same basis each differ from it in many lines, and it is hard to see from that how they differ from each other. Add `--against` with the identity of another flow, and `diff` compares the flow with that one in place of its basis.
+Two flows that were derived from the same basis can each differ from it in many lines. To see how they differ from each other, add `--against` with the identity of the other flow, and `diff` compares with that flow in place of the basis.
 
 ```
 > diff "pruned [xyz]" --against "basis [abc, def]"
@@ -146,9 +146,9 @@ pruned [xyz]
   BEN -> CHE [quiet]: removed
 ```
 
- * The `against` line names the flow that was compared with. Lines that start with `-` are in that flow, and lines that start with `+` are in the flow you selected.
+ * The `against` line names the other flow. It stands where the basis stood, so the rest reads as above.
  * Give the identity exactly as `list` prints it.
- * The other flow is looked for among the flows that `--include` and `--exclude` allow, so those tags have to fit both flows. If it is not found, `diff` prints `No flow matches --against`.
+ * The other flow is looked for among the flows that `--include` and `--exclude` allow, so give tags that both flows have.
 
 ### When the selection is not one flow
 
@@ -158,9 +158,9 @@ pruned [xyz]
 
 | code | meaning |
 | ---- | ------- |
-| `0` | The answer was printed. A `list` that finds no flows prints nothing, and that is not an error |
+| `0` | The answer was printed. A `list` that finds no flow prints nothing |
 | `2` | The arguments were not understood, `show` or `diff` did not get exactly one flow, or the `--against` flow was not found |
 
 ### On a large model
 
-The tags are handed to the model, so a model that builds its flows on demand only builds the ones that can match. Give `--include` whenever you can, also when you select a flow by its identity. `--content` has to produce the text of every message of every flow that the other options leave, so it is the slowest option. On a model of about 11,000 flows it added roughly ten seconds to a search of all flows.
+Filter by tags first, also when you select a flow by its identity. The tags are handed to the model, and a model that builds its flows on demand then builds only the flows that can match.

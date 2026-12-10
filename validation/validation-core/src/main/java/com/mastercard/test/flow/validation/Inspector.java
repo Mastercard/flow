@@ -105,7 +105,7 @@ public class Inspector {
 		Flow flow = flows.get( 0 );
 		Flow other = flow.basis();
 		String against = inspector.options.get( AGAINST );
-		if( DIFF.equals( args[0] ) && against != null ) {
+		if( against != null ) {
 			other = model.flows( inspector.tags( INCLUDE ), inspector.tags( EXCLUDE ) )
 					.filter( f -> against.equals( f.meta().id() ) )
 					.findFirst().orElse( null );
@@ -130,15 +130,18 @@ public class Inspector {
 			return false;
 		}
 		for( int i = 1; i < args.length; i++ ) {
-			if( TRACE.equals( args[i] ) ) {
+			String arg = args[i];
+			if( TRACE.equals( arg ) && LIST.equals( args[0] ) ) {
 				options.put( TRACE, "" );
 			}
-			else if( VALUED.contains( args[i] ) && i + 1 < args.length ) {
-				options.put( args[i], args[i + 1] );
+			else if( VALUED.contains( arg )
+					&& (!AGAINST.equals( arg ) || DIFF.equals( args[0] ))
+					&& i + 1 < args.length && !args[i + 1].startsWith( "--" ) ) {
+				options.put( arg, args[i + 1] );
 				i++;
 			}
-			else if( !args[i].startsWith( "--" ) && identity == null ) {
-				identity = args[i];
+			else if( !arg.startsWith( "--" ) && identity == null ) {
+				identity = arg;
 			}
 			else {
 				return false;
@@ -219,7 +222,7 @@ public class Inspector {
 	}
 
 	private static List<String> lines( Message message ) {
-		return Arrays.asList( message.assertable().split( "\\R" ) );
+		return Arrays.asList( message.assertable().split( "\\R", -1 ) );
 	}
 
 	/**

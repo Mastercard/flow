@@ -219,7 +219,7 @@ class InspectorTest {
 	 */
 	@Test
 	void showLineEndings() {
-		Interaction root = ntr( "AVA", "one\r\ntwo", "three", "BEN" );
+		Interaction root = ntr( "AVA", "one\r\ntwo", "three\n", "BEN" );
 		Model model = model( flow( "windows", "Windows.java:5", null, root ) );
 
 		assertEquals( ""
@@ -230,8 +230,27 @@ class InspectorTest {
 				+ "    one\n"
 				+ "    two\n"
 				+ "  1. AVA -> BEN response\n"
-				+ "    three\n",
+				+ "    three\n"
+				+ "    \n",
 				run( model, "show" ) );
+	}
+
+	/**
+	 * An empty line at the end of a message is a difference like any other
+	 */
+	@Test
+	void diffTrailingLine() {
+		Flow basis = flow( "short", "Short.java:13", null, ntr( "AVA", "one", "same", "BEN" ) );
+		Flow derived = flow( "long", "Long.java:14", basis, ntr( "AVA", "one\n", "same", "BEN" ) );
+
+		assertEquals( ""
+				+ "exit 0\n"
+				+ "long []\n"
+				+ "  trace: Long.java:14\n"
+				+ "  basis: short []\n"
+				+ "  1. AVA -> BEN request\n"
+				+ "    + \n",
+				run( model( basis, derived ), "diff", "long []" ) );
 	}
 
 	/**
@@ -494,20 +513,14 @@ class InspectorTest {
 	}
 
 	/**
-	 * Only a comparison looks at the other flow
+	 * An option is only accepted by the command that it applies to
 	 */
 	@Test
-	void showIgnoresAgainst() {
-		check( 0, ""
-				+ "pruned [xyz]\n"
-				+ "  trace: Pruned.java:3\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    Hi Ben!\n"
-				+ "    How is Che?\n"
-				+ "  1. AVA -> BEN response\n"
-				+ "    Hi Ava!\n"
-				+ "    Fine\n",
-				"show", "pruned [xyz]", "--against", "no such flow" );
+	void misplacedOptions() {
+		check( 2, USAGE, "show", "pruned [xyz]", "--against", "basis [abc, def]" );
+		check( 2, USAGE, "list", "--against", "basis [abc, def]" );
+		check( 2, USAGE, "show", "pruned [xyz]", "--trace" );
+		check( 2, USAGE, "diff", "pruned [xyz]", "--trace" );
 	}
 
 	/**
@@ -519,6 +532,7 @@ class InspectorTest {
 		check( 2, USAGE, "browse" );
 		check( 2, USAGE, "list", "--colour" );
 		check( 2, USAGE, "list", "--include" );
+		check( 2, USAGE, "list", "--include", "--trace" );
 		check( 2, USAGE, "list", "one identity", "another identity" );
 	}
 
