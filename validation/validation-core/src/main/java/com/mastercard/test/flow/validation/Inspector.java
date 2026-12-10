@@ -1,7 +1,6 @@
 package com.mastercard.test.flow.validation;
 
 import static java.util.stream.Collectors.toCollection;
-import static java.util.stream.Collectors.toList;
 
 import java.io.PrintStream;
 import java.util.ArrayDeque;
@@ -9,6 +8,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -129,16 +129,20 @@ public class Inspector {
 		if( args.length == 0 || !COMMANDS.contains( args[0] ) ) {
 			return false;
 		}
-		for( int i = 1; i < args.length; i++ ) {
-			String arg = args[i];
+		Iterator<String> remaining = Arrays.asList( args ).subList( 1, args.length ).iterator();
+		while( remaining.hasNext() ) {
+			String arg = remaining.next();
 			if( TRACE.equals( arg ) && LIST.equals( args[0] ) ) {
 				options.put( TRACE, "" );
 			}
 			else if( VALUED.contains( arg )
 					&& (!AGAINST.equals( arg ) || DIFF.equals( args[0] ))
-					&& i + 1 < args.length && !args[i + 1].startsWith( "--" ) ) {
-				options.put( arg, args[i + 1] );
-				i++;
+					&& remaining.hasNext() ) {
+				String value = remaining.next();
+				if( value.startsWith( "--" ) ) {
+					return false;
+				}
+				options.put( arg, value );
 			}
 			else if( !arg.startsWith( "--" ) && identity == null ) {
 				identity = arg;
@@ -160,7 +164,7 @@ public class Inspector {
 						.filter( this::wanted )
 						.anyMatch( ntr -> contains( ntr.request().assertable(), content )
 								|| contains( ntr.response().assertable(), content ) ) )
-				.collect( toList() );
+				.toList();
 	}
 
 	private Set<String> tags( String option ) {
@@ -198,7 +202,7 @@ public class Inspector {
 			visitor.visit( name + " request", ntr, Interaction::request );
 		}
 		int next = position + 1;
-		for( Interaction child : ntr.children().collect( toList() ) ) {
+		for( Interaction child : ntr.children().toList() ) {
 			next = walk( child, next, visitor );
 		}
 		if( wanted( ntr ) ) {

@@ -79,10 +79,11 @@ class InspectorTest {
 	 */
 	@Test
 	void list() {
-		check( 0, ""
-				+ "basis [abc, def]\n"
-				+ "derived [abc, ghi]\n"
-				+ "pruned [xyz]\n",
+		check( 0, """
+				basis [abc, def]
+				derived [abc, ghi]
+				pruned [xyz]
+				""",
 				"list" );
 	}
 
@@ -91,10 +92,11 @@ class InspectorTest {
 	 */
 	@Test
 	void listTrace() {
-		check( 0, ""
-				+ "basis [abc, def] | Basis.java:1\n"
-				+ "derived [abc, ghi] | Derived.java:2\n"
-				+ "pruned [xyz] | Pruned.java:3\n",
+		check( 0, """
+				basis [abc, def] | Basis.java:1
+				derived [abc, ghi] | Derived.java:2
+				pruned [xyz] | Pruned.java:3
+				""",
 				"list", "--trace" );
 	}
 
@@ -176,24 +178,25 @@ class InspectorTest {
 	 */
 	@Test
 	void show() {
-		check( 0, ""
-				+ "derived [abc, ghi]\n"
-				+ "  trace: Derived.java:2\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    Hi Ben!\n"
-				+ "    How is Che?\n"
-				+ "  2. BEN -> CHE [quiet] request\n"
-				+ "    Any cheese?\n"
-				+ "  2. BEN -> CHE [quiet] response\n"
-				+ "    Some Cheddar\n"
-				+ "  3. BEN -> DAN request\n"
-				+ "    Dan?\n"
-				+ "  3. BEN -> DAN response\n"
-				+ "    Yes?\n"
-				+ "    I'm here\n"
-				+ "  1. AVA -> BEN response\n"
-				+ "    Hi Ava!\n"
-				+ "    Fine\n",
+		check( 0, """
+				derived [abc, ghi]
+				  trace: Derived.java:2
+				  1. AVA -> BEN request
+				    Hi Ben!
+				    How is Che?
+				  2. BEN -> CHE [quiet] request
+				    Any cheese?
+				  2. BEN -> CHE [quiet] response
+				    Some Cheddar
+				  3. BEN -> DAN request
+				    Dan?
+				  3. BEN -> DAN response
+				    Yes?
+				    I'm here
+				  1. AVA -> BEN response
+				    Hi Ava!
+				    Fine
+				""",
 				"show", "derived [abc, ghi]" );
 	}
 
@@ -203,14 +206,15 @@ class InspectorTest {
 	 */
 	@Test
 	void showResponder() {
-		check( 0, ""
-				+ "derived [abc, ghi]\n"
-				+ "  trace: Derived.java:2\n"
-				+ "  3. BEN -> DAN request\n"
-				+ "    Dan?\n"
-				+ "  3. BEN -> DAN response\n"
-				+ "    Yes?\n"
-				+ "    I'm here\n",
+		check( 0, """
+				derived [abc, ghi]
+				  trace: Derived.java:2
+				  3. BEN -> DAN request
+				    Dan?
+				  3. BEN -> DAN response
+				    Yes?
+				    I'm here
+				""",
 				"show", "--description", "derived", "--responder", "dan" );
 	}
 
@@ -222,16 +226,17 @@ class InspectorTest {
 		Interaction root = ntr( "AVA", "one\r\ntwo", "three\n", "BEN" );
 		Model model = model( flow( "windows", "Windows.java:5", null, root ) );
 
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "windows []\n"
-				+ "  trace: Windows.java:5\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    one\n"
-				+ "    two\n"
-				+ "  1. AVA -> BEN response\n"
-				+ "    three\n"
-				+ "    \n",
+		assertEquals( """
+				exit 0
+				windows []
+				  trace: Windows.java:5
+				  1. AVA -> BEN request
+				    one
+				    two
+				  1. AVA -> BEN response
+				    three
+				   \s
+				""",
 				run( model, "show" ) );
 	}
 
@@ -243,13 +248,14 @@ class InspectorTest {
 		Flow basis = flow( "short", "Short.java:13", null, ntr( "AVA", "one", "same", "BEN" ) );
 		Flow derived = flow( "long", "Long.java:14", basis, ntr( "AVA", "one\n", "same", "BEN" ) );
 
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "long []\n"
-				+ "  trace: Long.java:14\n"
-				+ "  basis: short []\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    + \n",
+		assertEquals( """
+				exit 0
+				long []
+				  trace: Long.java:14
+				  basis: short []
+				  1. AVA -> BEN request
+				    +\s
+				""",
 				run( model( basis, derived ), "diff", "long []" ) );
 	}
 
@@ -258,10 +264,11 @@ class InspectorTest {
 	 */
 	@Test
 	void selection() {
-		check( 2, ""
-				+ "basis [abc, def]\n"
-				+ "derived [abc, ghi]\n"
-				+ "2 flows match, select one by its identity\n",
+		check( 2, """
+				basis [abc, def]
+				derived [abc, ghi]
+				2 flows match, select one by its identity
+				""",
 				"show", "--include", "abc" );
 		check( 2, "No flow matches\n", "show", "--include", "nope" );
 		check( 2, "No flow matches\n", "diff", "no such identity" );
@@ -291,21 +298,22 @@ class InspectorTest {
 	 */
 	@Test
 	void diff() {
-		check( 0, ""
-				+ "derived [abc, ghi]\n"
-				+ "  trace: Derived.java:2\n"
-				+ "  basis: basis [abc, def]\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    - How are you?\n"
-				+ "    + How is Che?\n"
-				+ "  2. BEN -> CHE [quiet] response\n"
-				+ "    - No cheese\n"
-				+ "    + Some Cheddar\n"
-				+ "  3. BEN -> DAN request: added\n"
-				+ "    Dan?\n"
-				+ "  3. BEN -> DAN response: added\n"
-				+ "    Yes?\n"
-				+ "    I'm here\n",
+		check( 0, """
+				derived [abc, ghi]
+				  trace: Derived.java:2
+				  basis: basis [abc, def]
+				  1. AVA -> BEN request
+				    - How are you?
+				    + How is Che?
+				  2. BEN -> CHE [quiet] response
+				    - No cheese
+				    + Some Cheddar
+				  3. BEN -> DAN request: added
+				    Dan?
+				  3. BEN -> DAN response: added
+				    Yes?
+				    I'm here
+				""",
 				"diff", "derived [abc, ghi]" );
 	}
 
@@ -315,13 +323,14 @@ class InspectorTest {
 	 */
 	@Test
 	void diffRemoved() {
-		check( 0, ""
-				+ "pruned [xyz]\n"
-				+ "  trace: Pruned.java:3\n"
-				+ "  basis: derived [abc, ghi]\n"
-				+ "  basis: basis [abc, def]\n"
-				+ "  BEN -> CHE [quiet]: removed\n"
-				+ "  BEN -> DAN: removed\n",
+		check( 0, """
+				pruned [xyz]
+				  trace: Pruned.java:3
+				  basis: derived [abc, ghi]
+				  basis: basis [abc, def]
+				  BEN -> CHE [quiet]: removed
+				  BEN -> DAN: removed
+				""",
 				"diff", "--include", "xyz" );
 	}
 
@@ -330,10 +339,11 @@ class InspectorTest {
 	 */
 	@Test
 	void diffNoBasis() {
-		check( 0, ""
-				+ "basis [abc, def]\n"
-				+ "  trace: Basis.java:1\n"
-				+ "  no basis\n",
+		check( 0, """
+				basis [abc, def]
+				  trace: Basis.java:1
+				  no basis
+				""",
 				"diff", "--description", "basis" );
 	}
 
@@ -342,20 +352,22 @@ class InspectorTest {
 	 */
 	@Test
 	void diffResponder() {
-		check( 0, ""
-				+ "derived [abc, ghi]\n"
-				+ "  trace: Derived.java:2\n"
-				+ "  basis: basis [abc, def]\n"
-				+ "  2. BEN -> CHE [quiet] response\n"
-				+ "    - No cheese\n"
-				+ "    + Some Cheddar\n",
+		check( 0, """
+				derived [abc, ghi]
+				  trace: Derived.java:2
+				  basis: basis [abc, def]
+				  2. BEN -> CHE [quiet] response
+				    - No cheese
+				    + Some Cheddar
+				""",
 				"diff", "derived [abc, ghi]", "--responder", "CHE" );
-		check( 0, ""
-				+ "pruned [xyz]\n"
-				+ "  trace: Pruned.java:3\n"
-				+ "  basis: derived [abc, ghi]\n"
-				+ "  basis: basis [abc, def]\n"
-				+ "  BEN -> DAN: removed\n",
+		check( 0, """
+				pruned [xyz]
+				  trace: Pruned.java:3
+				  basis: derived [abc, ghi]
+				  basis: basis [abc, def]
+				  BEN -> DAN: removed
+				""",
 				"diff", "pruned [xyz]", "--responder", "DAN" );
 	}
 
@@ -384,26 +396,28 @@ class InspectorTest {
 
 		Model model = model( basis, more, fewer );
 
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "thrice []\n"
-				+ "  trace: Thrice.java:7\n"
-				+ "  basis: twice []\n"
-				+ "  3. BEN -> CHE response\n"
-				+ "    - 2\n"
-				+ "    + two\n"
-				+ "  4. BEN -> CHE request: added\n"
-				+ "    third\n"
-				+ "  4. BEN -> CHE response: added\n"
-				+ "    3\n",
+		assertEquals( """
+				exit 0
+				thrice []
+				  trace: Thrice.java:7
+				  basis: twice []
+				  3. BEN -> CHE response
+				    - 2
+				    + two
+				  4. BEN -> CHE request: added
+				    third
+				  4. BEN -> CHE response: added
+				    3
+				""",
 				run( model, "diff", "thrice []" ) );
 
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "once []\n"
-				+ "  trace: Once.java:8\n"
-				+ "  basis: twice []\n"
-				+ "  BEN -> CHE: removed\n",
+		assertEquals( """
+				exit 0
+				once []
+				  trace: Once.java:8
+				  basis: twice []
+				  BEN -> CHE: removed
+				""",
 				run( model, "diff", "once []" ) );
 	}
 
@@ -418,16 +432,17 @@ class InspectorTest {
 		Interaction derivedRoot = ntr( "AVA", "new", "same", "BEN", "a", "b" );
 		Flow derived = flow( "two tags", "TwoTags.java:10", basis, derivedRoot );
 
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "two tags []\n"
-				+ "  trace: TwoTags.java:10\n"
-				+ "  basis: one tag []\n"
-				+ "  1. AVA -> BEN [a, b] request: added\n"
-				+ "    new\n"
-				+ "  1. AVA -> BEN [a, b] response: added\n"
-				+ "    same\n"
-				+ "  AVA -> BEN [a, b]: removed\n",
+		assertEquals( """
+				exit 0
+				two tags []
+				  trace: TwoTags.java:10
+				  basis: one tag []
+				  1. AVA -> BEN [a, b] request: added
+				    new
+				  1. AVA -> BEN [a, b] response: added
+				    same
+				  AVA -> BEN [a, b]: removed
+				""",
 				run( model( basis, derived ), "diff", "two tags []" ) );
 	}
 
@@ -443,14 +458,15 @@ class InspectorTest {
 		Model model = model( here );
 
 		assertEquals( "exit 0\nhere []\n", run( model, "list" ) );
-		assertEquals( ""
-				+ "exit 0\n"
-				+ "here []\n"
-				+ "  trace: Here.java:12\n"
-				+ "  basis: elsewhere []\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    - theirs\n"
-				+ "    + ours\n",
+		assertEquals( """
+				exit 0
+				here []
+				  trace: Here.java:12
+				  basis: elsewhere []
+				  1. AVA -> BEN request
+				    - theirs
+				    + ours
+				""",
 				run( model, "diff" ) );
 	}
 
@@ -460,14 +476,15 @@ class InspectorTest {
 	 */
 	@Test
 	void diffAgainst() {
-		check( 0, ""
-				+ "pruned [xyz]\n"
-				+ "  trace: Pruned.java:3\n"
-				+ "  against: basis [abc, def]\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    - How are you?\n"
-				+ "    + How is Che?\n"
-				+ "  BEN -> CHE [quiet]: removed\n",
+		check( 0, """
+				pruned [xyz]
+				  trace: Pruned.java:3
+				  against: basis [abc, def]
+				  1. AVA -> BEN request
+				    - How are you?
+				    + How is Che?
+				  BEN -> CHE [quiet]: removed
+				""",
 				"diff", "pruned [xyz]", "--against", "basis [abc, def]" );
 	}
 
@@ -476,17 +493,18 @@ class InspectorTest {
 	 */
 	@Test
 	void diffAgainstNoBasis() {
-		check( 0, ""
-				+ "basis [abc, def]\n"
-				+ "  trace: Basis.java:1\n"
-				+ "  against: pruned [xyz]\n"
-				+ "  1. AVA -> BEN request\n"
-				+ "    - How is Che?\n"
-				+ "    + How are you?\n"
-				+ "  2. BEN -> CHE [quiet] request: added\n"
-				+ "    Any cheese?\n"
-				+ "  2. BEN -> CHE [quiet] response: added\n"
-				+ "    No cheese\n",
+		check( 0, """
+				basis [abc, def]
+				  trace: Basis.java:1
+				  against: pruned [xyz]
+				  1. AVA -> BEN request
+				    - How is Che?
+				    + How are you?
+				  2. BEN -> CHE [quiet] request: added
+				    Any cheese?
+				  2. BEN -> CHE [quiet] response: added
+				    No cheese
+				""",
 				"diff", "basis [abc, def]", "--against", "pruned [xyz]" );
 	}
 
@@ -495,13 +513,14 @@ class InspectorTest {
 	 */
 	@Test
 	void diffAgainstTags() {
-		check( 0, ""
-				+ "derived [abc, ghi]\n"
-				+ "  trace: Derived.java:2\n"
-				+ "  against: basis [abc, def]\n"
-				+ "  2. BEN -> CHE [quiet] response\n"
-				+ "    - No cheese\n"
-				+ "    + Some Cheddar\n",
+		check( 0, """
+				derived [abc, ghi]
+				  trace: Derived.java:2
+				  against: basis [abc, def]
+				  2. BEN -> CHE [quiet] response
+				    - No cheese
+				    + Some Cheddar
+				""",
 				"diff", "derived [abc, ghi]", "--include", "abc", "--responder", "CHE",
 				"--against", "basis [abc, def]" );
 		check( 2, "No flow matches --against\n",
