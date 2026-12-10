@@ -45,6 +45,9 @@ class SysOutTest {
 		accept( "../report/duct/src/main/java/com/mastercard/test/flow/report/duct/"
 				+ "Duct.java",
 				"System.err.println( \"Failed to browse \" + served );" );
+		accept( "../report/report-core/src/main/java/com/mastercard/test/flow/report/"
+				+ "Summary.java",
+				"System.exit( run( System.out, args ) );" );
 	}
 
 	private static void accept( String file, String... line ) {
