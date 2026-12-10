@@ -1,7 +1,5 @@
 package com.mastercard.test.flow.report;
 
-import static java.util.stream.Collectors.toList;
-
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,6 +50,8 @@ public class Summary {
 	 * @param args The report directory, and optionally <code>--failures</code> to
 	 *             limit the output to flows that did not pass
 	 */
+	// printing to the terminal is the purpose of this class
+	@SuppressWarnings("java:S106")
 	public static void main( String... args ) {
 		System.exit( run( System.out, args ) );
 	}
@@ -65,7 +65,7 @@ public class Summary {
 	public static int run( PrintStream out, String... args ) {
 		List<String> paths = Stream.of( args )
 				.filter( a -> !FAILURES_ONLY.equals( a ) )
-				.collect( toList() );
+				.toList();
 		boolean failuresOnly = paths.size() < args.length;
 		if( paths.size() != 1 ) {
 			out.println( "Usage: Summary <report directory> [" + FAILURES_ONLY + "]" );

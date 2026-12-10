@@ -1,7 +1,6 @@
 package com.mastercard.test.flow.report;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.ByteArrayOutputStream;
@@ -139,7 +138,7 @@ class SummaryTest {
 	@Test
 	void differences( @TempDir Path dir ) {
 		Interaction root = NESTED.root();
-		List<Interaction> children = root.children().collect( toList() );
+		List<Interaction> children = root.children().toList();
 
 		new Writer( "model", "test", dir ).with( NESTED,
 				d -> d.tags.add( Writer.FAIL_TAG ),
@@ -191,7 +190,7 @@ class SummaryTest {
 	@Test
 	void notCaptured( @TempDir Path dir ) {
 		Interaction root = NESTED.root();
-		List<Interaction> children = root.children().collect( toList() );
+		List<Interaction> children = root.children().toList();
 
 		new Writer( "model", "test", dir )
 				.with( NESTED,
@@ -241,7 +240,7 @@ class SummaryTest {
 				.with( Mdl.DEPENDENCY, d -> d.tags.add( Writer.PASS_TAG ) );
 		List<Path> details;
 		try( Stream<Path> files = Files.list( dir.resolve( "detail" ) ) ) {
-			details = files.collect( toList() );
+			details = files.toList();
 		}
 
 		for( Path detail : details ) {
