@@ -31,6 +31,9 @@ class SysOutTest {
 		accept( "../example/app-assert/src/main/java/com/mastercard/test/flow/example/app/assrt/"
 				+ "Browser.java",
 				"System.err.println( \"Shutting down Chrome\" );" );
+		accept( "../example/app-model/src/test/java/com/mastercard/test/flow/example/app/model/"
+				+ "InspectorMain.java",
+				"System.exit( Inspector.inspect( ExampleSystem.MODEL, System.out, args ) );" );
 		accept( "../report/report-core/src/test/java/com/mastercard/test/flow/report/seq/"
 				+ "Browser.java",
 				"System.err.println( \"Shutting down browser\" );" );
