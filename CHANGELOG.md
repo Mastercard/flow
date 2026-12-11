@@ -1,3 +1,46 @@
+<a id="v1.1.12"></a>
+# [v1.1.12](https://github.com/Mastercard/flow/releases/tag/v1.1.12) - 2026-12-11
+
+<!-- Release notes generated using configuration in .github/release.yml at v1.1.12 -->
+
+## What's Changed
+### Enhancements
+* Make description filtering case-insensitive by [@vchaitanya](https://github.com/vchaitanya) in [#1472](https://github.com/Mastercard/flow/pull/1472)
+* Add text summary of an execution report by [@vchaitanya](https://github.com/vchaitanya) in [#1495](https://github.com/Mastercard/flow/pull/1495)
+* Add text inspector for the flows of a model by [@vchaitanya](https://github.com/vchaitanya) in [#1496](https://github.com/Mastercard/flow/pull/1496)
+
+### Other Changes
+* Remove WebDriverManager by [@vchaitanya](https://github.com/vchaitanya) in [#1473](https://github.com/Mastercard/flow/pull/1473)
+* Avoid retaining FlowData payloads in report Writer by [@vchaitanya](https://github.com/vchaitanya) in [#1493](https://github.com/Mastercard/flow/pull/1493)
+* Address Sonar maintainability findings in report-core by [@vchaitanya](https://github.com/vchaitanya) in [#1494](https://github.com/Mastercard/flow/pull/1494)
+
+### Dependencies
+<details>
+  <summary>Details</summary>  
+
+* Bump com.github.ekryd.sortpom:sortpom-maven-plugin from 3.0.1 to 4.0.0 by [@dependabot](https://github.com/dependabot)[bot] in [#1411](https://github.com/Mastercard/flow/pull/1411)
+* Bump com.fasterxml.jackson.core:jackson-databind from 2.21.5 to 2.22.2 by [@dependabot](https://github.com/dependabot)[bot] in [#1428](https://github.com/Mastercard/flow/pull/1428)
+* Bump org.javassist:javassist from 3.32.0-GA to 3.33.0-GA by [@dependabot](https://github.com/dependabot)[bot] in [#1429](https://github.com/Mastercard/flow/pull/1429)
+* Bump org.jline:jline-reader from 3.30.13 to 3.30.15 by [@dependabot](https://github.com/dependabot)[bot] in [#1442](https://github.com/Mastercard/flow/pull/1442)
+* Bump actions/upload-artifact from 7.0.1 to 7.0.2 by [@dependabot](https://github.com/dependabot)[bot] in [#1465](https://github.com/Mastercard/flow/pull/1465)
+* Bump actions/setup-node from 6.4.0 to 7.1.0 by [@dependabot](https://github.com/dependabot)[bot] in [#1466](https://github.com/Mastercard/flow/pull/1466)
+* Bump dompurify from 3.1.4 to 3.5.1 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1487](https://github.com/Mastercard/flow/pull/1487)
+* Bump brace-expansion from 1.1.11 to 1.1.22 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1491](https://github.com/Mastercard/flow/pull/1491)
+* Bump github/codeql-action/upload-sarif from 4.37.4 to 4.39.0 by [@dependabot](https://github.com/dependabot)[bot] in [#1481](https://github.com/Mastercard/flow/pull/1481)
+* Bump serialize-javascript from 7.1.2 to 7.1.5 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1492](https://github.com/Mastercard/flow/pull/1492)
+* Bump qs from 6.16.0 to 6.16.3 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1489](https://github.com/Mastercard/flow/pull/1489)
+* Bump css-what from 8.0.0 to 8.1.0 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1488](https://github.com/Mastercard/flow/pull/1488)
+* Bump org.mockito:mockito-core from 4.11.0 to 5.0.0 by [@dependabot](https://github.com/dependabot)[bot] in [#1354](https://github.com/Mastercard/flow/pull/1354)
+* Bump fast-uri from 3.1.8 to 3.1.9 in /report/report-ng by [@dependabot](https://github.com/dependabot)[bot] in [#1484](https://github.com/Mastercard/flow/pull/1484)
+</details>
+
+
+
+**Full Changelog**: https://github.com/Mastercard/flow/compare/v1.1.11...v1.1.12
+
+[Changes][v1.1.12]
+
+
 <a id="v1.1.11"></a>
 # [v1.1.11](https://github.com/Mastercard/flow/releases/tag/v1.1.11) - 2026-10-13
 
@@ -1214,6 +1257,7 @@
 [Changes][v0.0.3]
 
 
+[v1.1.12]: https://github.com/Mastercard/flow/compare/v1.1.11...v1.1.12
 [v1.1.11]: https://github.com/Mastercard/flow/compare/v1.1.9...v1.1.11
 [v1.1.9]: https://github.com/Mastercard/flow/compare/v1.1.6...v1.1.9
 [v1.1.6]: https://github.com/Mastercard/flow/compare/v1.1.5...v1.1.6
