@@ -27,7 +27,7 @@
     "@types/dompurify": "^3.0.5",
     "diff-match-patch": "^1.0.5",
     "katex": "~0.16.22",
-    "marked": "~18.1.0",
+    "marked": "~18.4.1",
     "marked-katex-extension": "~5.1.13",
     "mermaid": "^10.9.1",
     "ngx-markdown": "~22.1.0",
